@@ -1,0 +1,7 @@
+{
+  "name": "pixel-iso-game",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs", "start": "npx --yes http-server -p 8080 ." },
+  "dependencies": { "esbuild": "^0.28.2", "three": "^0.187.0" }
+}

@@ -45,3 +45,9 @@ The game's in-game text is in Indonesian.
 ## Archive
 
 `arsip/` holds earlier experiments: a pixel village, an office-worker sprite and the first offroad version.
+
+## Reusable style skill
+
+`.claude/skills/pixel-iso-style/` is a Claude skill that captures this game's look (camera, pixel/ASCII rendering, themes, HUD,
+touch controls, synthesized SFX) plus a runnable starter template. Open a new Claude Code session with this repository attached,
+or upload `pixel-iso-style.skill` in Claude's skill settings, and ask for a new game "in the pixel-iso style".

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pixel Iso Game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--wood:#4a2f1e;--wood2:#6b4429;--cream:#f7f2e6;--ink:#2a1a10;--acc:#e2672e;--gold:#f3d36b;
+  --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#8d8a6a}
+body{font:16px/1.4 "Pixelify Sans",system-ui,sans-serif;color:var(--cream);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none}
+.panel{position:fixed;background:var(--wood);border:3px solid var(--ink);box-shadow:inset 0 0 0 2px var(--wood2),0 4px 0 rgba(0,0,0,.25)}
+.dash{top:calc(12px + var(--st));left:calc(12px + var(--sl));padding:6px 12px 8px}
+.dash .name{font-size:13px;opacity:.75}
+.dash .big{font-size:36px;line-height:1;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}
+.dash .u{font-size:13px;opacity:.8}
+#gear,#fs{position:fixed;top:calc(12px + var(--st));right:calc(12px + var(--sr));width:44px;height:44px;padding:0;font-size:22px;z-index:4}
+#fs{right:calc(64px + var(--sr))}
+.stack{position:fixed;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:6;width:max-content;max-width:min(460px,calc(100vw - 24px))}
+#topstack{top:calc(12px + var(--st))} #botstack{bottom:calc(14px + var(--sb))}
+.toast{background:var(--ink);color:var(--cream);border:2px solid var(--gold);padding:6px 12px;font-size:14px;text-align:center}
+.pop{font-size:20px;font-weight:700;color:var(--cream);background:var(--acc);border:3px solid var(--ink);padding:1px 12px;box-shadow:0 3px 0 rgba(0,0,0,.25);white-space:nowrap}
+.pop.big{font-size:24px}
+#settings{top:calc(64px + var(--st));right:calc(12px + var(--sr));width:min(290px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px;z-index:7}
+#settings[hidden]{display:none}
+#settings h2{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:center}
+#settings .lab{font-size:13px;opacity:.8;margin-bottom:-4px}
+.row{display:flex;gap:6px;align-items:center}.row>*{flex:1}.wrap{flex-wrap:wrap}.wrap>*{flex:1 0 30%}
+.keys{font-size:13px;line-height:1.5;opacity:.9;border-top:2px solid var(--wood2);padding-top:8px}.keys b{color:var(--gold);font-weight:500}
+button{font:inherit;font-size:15px;min-height:44px;min-width:44px;padding:0 10px;background:#8a5a32;color:var(--cream);border:2px solid var(--ink);box-shadow:inset 0 -3px 0 rgba(0,0,0,.25);cursor:pointer;touch-action:none}
+button:hover{background:#9c6a3d} button[aria-pressed=true]{background:var(--gold);color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#closeset{flex:0 0 44px}
+input[type=range]{accent-color:var(--gold);height:32px} input:disabled{opacity:.4}
+output{flex:0 0 40px;text-align:right;font-size:14px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.check input{width:22px;height:22px;accent-color:var(--gold);flex:none}
+#joy{position:fixed;left:0;top:0;bottom:0;width:55%;display:none;touch-action:none}
+#jbase{position:fixed;left:0;top:0;width:110px;height:110px;border-radius:50%;border:3px solid rgba(42,26,16,.7);background:rgba(247,242,230,.22);pointer-events:none}
+#jknob{position:absolute;left:31px;top:31px;width:42px;height:42px;border-radius:50%;background:var(--gold);border:3px solid var(--ink)}
+.jhint{position:fixed;left:calc(24px + var(--sl));bottom:calc(20px + var(--sb));font-size:13px;opacity:.85;pointer-events:none;text-shadow:0 1px 0 #2a1a10}
+.tbtn{position:fixed;display:none;flex-direction:column;gap:10px;right:calc(18px + var(--sr));bottom:calc(18px + var(--sb))}
+.tbtn button{width:78px;height:78px;border-radius:50%;font-size:17px;opacity:.93}
+#rotate{position:fixed;inset:0;z-index:9;background:#2a1a10;display:none;place-items:center;text-align:center;padding:24px}
+#rotate p{margin:0 0 16px;font-size:20px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font-size:22px;background:#8d8a6a;z-index:10}
+@media (pointer:coarse){#joy{display:block}.tbtn{display:flex}.keys{display:none}}
+@media (pointer:fine){.jhint{display:none}}
+@media (pointer:coarse) and (orientation:portrait){body:not(.portrait-ok) #rotate{display:grid}}
+</style>
+</head>
+<body>
+<div id="loading">Memuat…</div>
+<canvas id="game"></canvas>
+<div class="panel dash">
+  <div class="name">Pixel Iso Game</div>
+  <div><span class="big" id="score">0</span> <span class="u">kotak</span></div>
+</div>
+<div class="stack" id="topstack"><div class="pop" id="pop" hidden></div></div>
+<div class="stack" id="botstack"><div class="toast" id="toast" role="status" hidden></div></div>
+<button id="fs" aria-label="Layar penuh">⛶</button>
+<button id="gear" aria-label="Pengaturan" aria-expanded="false" aria-controls="settings">⚙</button>
+<div class="panel" id="settings" hidden>
+  <h2>Pengaturan <button id="closeset" aria-label="Tutup pengaturan">✕</button></h2>
+  <div class="lab">Suasana</div>
+  <div class="row wrap" id="themes" role="group" aria-label="Suasana"></div>
+  <div class="lab">Gaya render</div>
+  <div class="row" role="group" aria-label="Gaya render">
+    <button data-mode="pixel" aria-pressed="true">Piksel</button><button data-mode="ascii" aria-pressed="false">ASCII</button><button data-mode="smooth" aria-pressed="false">3D</button>
+  </div>
+  <div class="row"><label for="pixsize" style="flex:0 0 auto;font-size:14px">Ukuran piksel</label><input type="range" id="pixsize" min="1.5" max="5" step="0.5" value="2"><output id="pixval">2×</output></div>
+  <div class="lab">Kamera</div>
+  <div class="row"><button id="rl" aria-label="Putar kamera ke kiri">↺</button><button id="rr" aria-label="Putar kamera ke kanan">↻</button><button id="zi" aria-label="Perbesar">＋</button><button id="zo" aria-label="Perkecil">−</button></div>
+  <div class="lab">Suara</div>
+  <div class="row"><label class="check" style="flex:0 0 auto"><input type="checkbox" id="snd" checked> Nyala</label><input type="range" id="vol" min="0" max="1" step="0.05" value="0.7" aria-label="Volume"><output id="volval">70%</output></div>
+  <div class="keys"><b>WASD / panah</b> jalan · <b>Spasi</b> lari<br><b>Q / E</b> putar kamera · <b>scroll</b> zoom</div>
+</div>
+<div id="joy" aria-label="Joystick: geser untuk bergerak"></div>
+<div id="jbase" hidden><div id="jknob"></div></div>
+<div class="jhint">Sentuh &amp; geser di sini untuk bergerak</div>
+<div class="tbtn"><button data-k="act" aria-label="Lari">Lari</button></div>
+<div id="rotate"><div><p>Putar HP ke posisi landscape</p><button id="playanyway">Main tetap</button></div></div>
+<script src="game.js"></script>
+</body>
+</html>
