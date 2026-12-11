@@ -61,7 +61,13 @@ document.addEventListener('fullscreenchange', fsSync); document.addEventListener
 
 // panel pengaturan (tombol gir)
 const gear = document.getElementById('gear'), panel = document.getElementById('settings');
-const setOpen = o => { panel.hidden = !o; gear.setAttribute('aria-expanded', o); };
+let PAUSED = false;
+const setOpen = o => {
+  panel.hidden = !o; gear.setAttribute('aria-expanded', o);
+  PAUSED = o; document.body.classList.toggle('paused', o);
+  if (o) for (const k in K) K[k] = 0;   // lepas semua tombol supaya mobil tidak melonjak saat lanjut
+  document.querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+};
 gear.onclick = () => setOpen(panel.hidden);
 document.getElementById('closeset').onclick = () => setOpen(false);
 addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });

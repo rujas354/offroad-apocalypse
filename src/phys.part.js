@@ -206,16 +206,22 @@ function physics(dt) {
 const spdEl = document.getElementById('spd'), airEl = document.getElementById('air'), driftEl = document.getElementById('drift');
 let bestAir = 0, last = performance.now(), t = 0;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lastInfo = { sp: 0, vl: 0 };
 function frame(now) {
-  const dt = Math.min((now - last) / 1000, 0.05); last = now; t += dt;
-  yaw = damp(yaw, yawTarget, 8, dt);
-  let info; for (let i = 0; i < 2; i++) info = physics(dt / 2);
-  updateWorld(dt, t);
-  updateZ(dt, t);
-  updateFx2(dt);
-  updateShelter(dt, t);
-  updateBuild(dt);
-  SFX.update(dt, info.sp, info.vl, !G.over && (K.gas || (autoGas && !K.brake)), S.air, G.over);
+  const rdt = Math.min((now - last) / 1000, 0.05); last = now;
+  const dt = PAUSED ? 0 : rdt; t += dt;
+  yaw = damp(yaw, yawTarget, 8, rdt);
+  let info = lastInfo;
+  if (!PAUSED) {   // pengaturan terbuka = game dijeda
+    for (let i = 0; i < 2; i++) info = physics(dt / 2);
+    lastInfo = info;
+    updateWorld(dt, t);
+    updateZ(dt, t);
+    updateFx2(dt);
+    updateShelter(dt, t);
+    updateBuild(dt);
+  } else placeTag?.();
+  SFX.update(rdt, info.sp, info.vl, !PAUSED && !G.over && (K.gas || (autoGas && !K.brake)), S.air, G.over || PAUSED);
 
   car.position.set(S.x, S.y, S.z);
   car.rotation.set(S.pitch, S.hd, S.roll);

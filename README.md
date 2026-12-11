@@ -9,9 +9,9 @@ Ram zombies, smash supply crates to collect sharp weapons for your car, and surv
 
 | Desktop | Mobile (landscape) |
 | --- | --- |
-| **↑ / W** throttle · **↓ / S** brake/reverse · **← →** steer · **Shift** speed boost | Left: **▲ Gas**, **▼ Brake**, **Drift**, **⚡ Boost** · Right: **◀ ▶** steer, **AUTO** throttle toggle |
+| **↑ / W** throttle · **↓ / S** brake/reverse · **← →** steer · **Shift** speed boost | Round see-through icon buttons. Left: ▲ gas over ▼ brake, plus ⚡ boost and 💨 drift · Right: ◀ ▶ steer, plus **A** auto throttle |
 | **Space** drift · **F** fire ring · **H** horn (lures zombies to you) | **🔥 Fire** and **📯 Horn** buttons on the right |
-| **R** back to the track · **Q / E** rotate camera · **M** sound | ⚙ button for settings |
+| **R** back to the track · **Q / E** rotate camera · **M** sound | ⚙ button for settings (pauses the game) |
 
 In ⚙ settings you can pick a **car** (Jeep, Pickup, Steel Truck, Police), an **atmosphere** (Wasteland, Normal, Snow, Desert, Rain, Sunset),
 a **time of day** (Cycle, Day, Night), a render style (Pixel, ASCII, or smooth anti-aliased 3D with a light color grade) and the sound volume.

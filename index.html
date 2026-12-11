@@ -54,26 +54,40 @@ output{flex:0 0 40px;text-align:right;font-size:14px}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
 .check input{width:22px;height:22px;accent-color:var(--gold);flex:none}
 /* kontrol sentuh */
-.ctl{position:fixed;display:none;gap:10px;bottom:calc(16px + var(--sb));z-index:4;touch-action:none;user-select:none;-webkit-user-select:none}
-.ctl-l{left:calc(16px + var(--sl));grid-template-areas:"gas drift ." "gas brake boost";grid-template-columns:84px 64px 62px;align-items:end}
-.ctl-r{right:calc(16px + var(--sr));grid-template-areas:". horn fire" "auto left right";grid-template-columns:62px 84px 84px;align-items:end;justify-items:center}
-.ctl button{touch-action:none;padding:0;opacity:.92;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
-.ctl button small{font-size:11px;opacity:.85;margin-top:2px}
-.ctl .big{width:84px;height:84px;border-radius:18px;font-size:30px}
-.ctl .sm{width:62px;height:62px;border-radius:50%;font-size:14px}
-.ctl button[aria-pressed=true]{filter:brightness(1.25);transform:translateY(2px)}
-.ctl [data-k=gas]{grid-area:gas;height:150px;background:#3d7a3a;color:#eaffd8}
-.ctl [data-k=brake]{grid-area:brake;width:64px;height:70px;border-radius:16px;font-size:24px;background:#7c2a1e;color:#ffe0d6}
-.ctl [data-k=hb]{grid-area:drift;height:70px;width:64px;border-radius:16px;font-size:13px}
-#boostbtn{grid-area:boost;position:relative;overflow:hidden;font-size:22px;background:#264a8a;color:#e6f0ff}
-#boostbtn .nf{position:absolute;left:0;right:0;bottom:0;height:100%;pointer-events:none;display:flex;align-items:flex-end}
-#boostbtn .nf i{display:block;width:100%;background:rgba(90,190,255,.45)}
-#boostbtn.on{background:#3a8ae0;box-shadow:0 0 18px #5ab8ff}
-.ctl [data-k=left]{grid-area:left}.ctl [data-k=right]{grid-area:right}
-.ctl [data-k=horn]{grid-area:horn;font-size:24px}
-#autobtn{grid-area:auto;font-size:13px;font-weight:700}
-#autobtn[aria-pressed=true]{background:var(--gold);color:var(--ink);filter:none;transform:none}
-.ctl #firebtn{grid-area:fire;width:80px;height:80px;border-radius:50%;align-self:center}
+.ctl{position:fixed;display:none;bottom:calc(18px + var(--sb));z-index:4;width:250px;height:210px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.ctl-l{left:calc(18px + var(--sl))}.ctl-r{right:calc(18px + var(--sr))}
+body.paused .ctl{display:none!important}
+/* tombol ala game mobile: bulat penuh, hitam transparan, ikon saja */
+.ctl button{position:absolute;padding:0;min-width:0;min-height:0;border-radius:50%;background:rgba(0,0,0,.36);border:2px solid rgba(255,255,255,.32);box-shadow:none;color:#fff;
+  display:grid;place-items:center;touch-action:none;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(1px);transition:background .08s,transform .08s}
+.ctl button:hover{background:rgba(0,0,0,.36)}
+.ctl button[aria-pressed=true]{background:rgba(255,255,255,.3);border-color:rgba(255,255,255,.75);color:#fff;transform:scale(.94)}
+.ctl svg{width:46%;height:46%;fill:currentColor;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+.ctl .big{width:96px;height:96px}
+.ctl .mid{width:74px;height:74px}
+.ctl .sm{width:58px;height:58px}
+.ctl .ico{font-size:28px;line-height:1;pointer-events:none}
+.ctl .sm .ico{font-size:24px}
+/* kiri: gas di atas rem (bertumpuk), boost & drift di sampingnya */
+.ctl-l [data-k=gas]{left:0;bottom:108px}
+.ctl-l [data-k=brake]{left:0;bottom:0}
+.ctl-l #boostbtn{left:112px;bottom:126px}
+.ctl-l [data-k=hb]{left:112px;bottom:18px}
+/* kanan: kiri-kanan berdampingan, api & klakson di atasnya, auto kecil */
+.ctl-r [data-k=right]{right:0;bottom:0}
+.ctl-r [data-k=left]{right:110px;bottom:0}
+.ctl-r #firebtn{right:10px;bottom:112px}
+.ctl-r [data-k=horn]{right:118px;bottom:122px}
+.ctl-r #autobtn{right:196px;bottom:118px;font-size:22px;font-weight:700}
+#autobtn[aria-pressed=true]{background:rgba(255,210,58,.35);border-color:#ffd23a;color:#ffd23a;transform:none}
+#boostbtn .nf{position:absolute;inset:0;border-radius:50%;overflow:hidden;display:flex;align-items:flex-end;pointer-events:none}
+#boostbtn .nf i{display:block;width:100%;background:rgba(90,184,255,.42)}
+#boostbtn.on{border-color:#5ab8ff;box-shadow:0 0 16px #5ab8ff}
+.ctl #firebtn{background:rgba(0,0,0,.36);color:#fff}
+.ctl #firebtn #firecd{position:absolute;bottom:9px;font-size:12px;color:#fff;text-shadow:0 1px 0 #000}
+.ctl #firebtn.cool .ico{filter:grayscale(1);opacity:.45}
+.ctl #firebtn.ready{animation:fready .9s ease-out}
+#settings h2 .pz{font-size:12px;color:var(--gold);font-weight:400;margin-right:auto;margin-left:10px}
 #shtag{position:fixed;left:0;top:0;z-index:2;pointer-events:none;text-align:center;font-size:12px;color:#fff6e0;text-shadow:0 1px 0 #000,0 0 4px #000;white-space:nowrap}
 #shtag .tn{font-size:13px;color:var(--gold);letter-spacing:1px}
 #shtag .tb{width:96px;height:8px;margin:2px auto;background:#2a1e18;border:1px solid #000;position:relative}
@@ -86,11 +100,6 @@ output{flex:0 0 40px;text-align:right;font-size:14px}
 @keyframes turn{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
 #rotate p{margin:0 0 16px;font-size:20px}
 .dash .top{display:flex;align-items:baseline;gap:14px}
-#firebtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.05;font-size:14px;background:#c4461d;color:#fff3d6;position:relative;overflow:hidden}
-#firebtn .fi{font-size:24px}
-#firebtn.cool{background:#4a3a32;color:#d8c8b0}
-#firebtn.cool .fi{filter:grayscale(1);opacity:.6}
-#firebtn.ready{animation:fready .9s ease-out}
 @keyframes fready{0%{box-shadow:0 0 0 0 #ffb02e}100%{box-shadow:0 0 0 22px #ffb02e00}}
 .dash .fire{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:12px;white-space:nowrap}
 .dash .fbar{width:70px;height:8px;background:#2a1e18;border:1px solid #000;position:relative}
@@ -133,7 +142,7 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
 @media (pointer:coarse){
   #shpanel{top:calc(8px + var(--st));right:calc(136px + var(--sr));width:176px;padding:4px 10px 6px}
 
-  .ctl{display:grid}
+  .ctl{display:block}
   #mini{top:calc(64px + var(--st));left:auto;right:calc(12px + var(--sr));width:112px;height:112px}
   #buildpanel{top:auto;bottom:calc(16px + var(--sb));left:50%;right:auto;transform:translateX(-50%);width:200px}
   .keys{display:none}
@@ -142,8 +151,6 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
   .dash{padding:4px 10px 6px}.dash .name,.dash .best,.dash .fire{display:none}.dash .big{font-size:28px}
   .slot{width:22px;height:22px}.slot canvas{width:16px;height:16px}
   #shpanel .shrow{font-size:11px}
-  .ctl .big{width:74px;height:74px}.ctl [data-k=gas]{height:134px}.ctl-r{grid-template-columns:58px 74px 74px}.ctl-l{grid-template-columns:74px 60px 58px}
-  .ctl .sm{width:56px;height:56px}.ctl #firebtn{width:70px;height:70px}
 }
 @media (pointer:coarse) and (orientation:portrait){ body:not(.portrait-ok) #rotate{display:grid} }
 @media (prefers-reduced-motion:reduce){#rotate .ph{animation:none}}
@@ -195,7 +202,7 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
 <button id="fs" aria-label="Layar penuh" title="Layar penuh">⛶</button>
 <button id="gear" aria-label="Pengaturan" aria-expanded="false" aria-controls="settings">⚙</button>
 <div class="panel" id="settings" hidden>
-  <h2>Pengaturan <button id="closeset" aria-label="Tutup pengaturan">✕</button></h2>
+  <h2>Pengaturan <span class="pz">⏸ Dijeda</span> <button id="closeset" aria-label="Tutup pengaturan">✕</button></h2>
   <div class="lab">Mobil</div>
   <div class="row" role="group" aria-label="Mobil">
     <button data-car="jeep" aria-pressed="true">Jip</button>
@@ -254,17 +261,17 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
 
 <div id="shtag" hidden><div class="tn">🏠 SHELTER</div><div class="tb"><i id="taghp"></i></div><div id="tagtx">100/100</div><div id="taginfo"></div></div>
 <div class="ctl ctl-l" aria-label="Kontrol kiri">
-  <button data-k="boost" id="boostbtn" class="sm" aria-label="Speed boost"><span class="nf"><i id="nitrofill"></i></span>⚡</button>
-  <button data-k="hb" aria-label="Drift">Drift</button>
-  <button data-k="gas" class="big" aria-label="Gas maju">▲<small>Gas</small></button>
-  <button data-k="brake" aria-label="Rem atau mundur">▼<small>Rem</small></button>
+  <button data-k="gas" class="big" aria-label="Gas maju"><svg viewBox="0 0 24 24"><path d="M12 4 22 19H2z"/></svg></button>
+  <button data-k="brake" class="big" aria-label="Rem atau mundur"><svg viewBox="0 0 24 24"><path d="M12 20 2 5h20z"/></svg></button>
+  <button data-k="boost" id="boostbtn" class="sm" aria-label="Speed boost"><span class="nf"><i id="nitrofill"></i></span><span class="ico">⚡</span></button>
+  <button data-k="hb" class="mid" aria-label="Drift"><span class="ico">💨</span></button>
 </div>
 <div class="ctl ctl-r" aria-label="Kontrol kanan">
-  <button data-k="horn" class="sm" aria-label="Klakson: pancing zombie">📯</button>
-  <button id="autobtn" class="sm" aria-pressed="false" aria-label="Gas otomatis">AUTO</button>
-  <button data-k="fire" id="firebtn" aria-label="Semburan api melingkar"><span class="fi" aria-hidden="true">🔥</span><span id="firecd">Api</span></button>
-  <button data-k="left" class="big" aria-label="Belok kiri">◀</button>
-  <button data-k="right" class="big" aria-label="Belok kanan">▶</button>
+  <button data-k="left" class="big" aria-label="Belok kiri"><svg viewBox="0 0 24 24"><path d="M4 12 19 2v20z"/></svg></button>
+  <button data-k="right" class="big" aria-label="Belok kanan"><svg viewBox="0 0 24 24"><path d="M20 12 5 22V2z"/></svg></button>
+  <button data-k="fire" id="firebtn" class="mid" aria-label="Semburan api melingkar"><span class="ico">🔥</span><span id="firecd"></span></button>
+  <button data-k="horn" class="sm" aria-label="Klakson: pancing zombie"><span class="ico">📯</span></button>
+  <button id="autobtn" class="sm" aria-pressed="false" aria-label="Gas otomatis">A</button>
 </div>
 
 <div id="rotate">

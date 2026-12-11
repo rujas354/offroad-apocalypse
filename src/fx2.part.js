@@ -154,7 +154,7 @@ function syncFireHud() {
   const wasCool = fireBtn.classList.contains('cool');
   fireLast = key;
   fireBtn.classList.toggle('cool', cd > 0); fireHud.classList.toggle('cool', cd > 0);
-  fireCdEl.textContent = cd > 0 ? cd + 's' : 'Api';
+  fireCdEl.textContent = cd > 0 ? cd + 's' : '';
   fireTx.textContent = cd > 0 ? `🔥 ${cd} dtk` : '🔥 SIAP [F]';
   fireBtn.setAttribute('aria-label', cd > 0 ? `Semburan api: siap dalam ${cd} detik` : 'Semburan api melingkar: siap');
   if (wasCool && cd === 0) { fireBtn.classList.remove('ready'); void fireBtn.offsetWidth; fireBtn.classList.add('ready'); say('🔥 Semburan api siap!'); }
