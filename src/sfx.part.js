@@ -5,13 +5,14 @@
 const PROF = {
   jeep: { t1: 'sawtooth', t2: 'square', det: 8, base: 44, span: 1.5, lp: 420, vol: 0.09, burble: 0.35, gears: true, pops: true, horn: [440, 554] },
   pickup: { t1: 'square', t2: 'sawtooth', det: 0, base: 32, span: 1.35, lp: 300, vol: 0.11, burble: 0.6, gears: true, pops: true, horn: [311, 392] },
+  police: { t1: 'sawtooth', t2: 'square', det: 4, base: 52, span: 1.6, lp: 520, vol: 0.08, burble: 0.2, gears: true, pops: true, horn: [370, 466] },
   truck: { t1: 'sine', t2: 'triangle', det: 0, base: 150, span: 4.5, lp: 2600, vol: 0.05, burble: 0, gears: false, pops: false, horn: [523, 659, 784] },
 };
 const SFX = (() => {
   let hordeN = 0;
   let ac = null, master = null, noiseBuf = null, on = true, vol = 0.7;
   let gear = 1, lastGas = false, horde = null;
-  let eng = null, rumble = null, skid = null, saw = null, wind = null, rain = null;
+  let eng = null, rumble = null, skid = null, saw = null, wind = null, rain = null, siren = null;
   const last = {}; // pembatas supaya suara yang sama tidak menumpuk
   try { const o = JSON.parse(localStorage.getItem('zombie-sound') || 'null'); if (o) { on = !!o.on; vol = +o.vol; } } catch (_) { /* abaikan */ }
   const save = () => { try { localStorage.setItem('zombie-sound', JSON.stringify({ on, vol })); } catch (_) { /* abaikan */ } };
@@ -46,6 +47,11 @@ const SFX = (() => {
     saw = loopChain(so, filt('bandpass', 2200, 3));                  // dengung gergaji
     wind = loopChain(noiseSrc(), filt('lowpass', 420, 0.5));         // angin
     rain = loopChain(noiseSrc(), filt('highpass', 2600, 0.3));       // hujan
+    const sv = ac.createOscillator(); sv.type = 'square'; sv.frequency.value = 900;   // sirene polisi: nada naik-turun
+    siren = loopChain(sv, filt('lowpass', 2400, 0.8));
+    const sl = ac.createOscillator(), sd = gainN(320); sl.type = 'triangle'; sl.frequency.value = 0.55; sl.connect(sd); sd.connect(sv.frequency); sl.start();
+    const sv2 = ac.createOscillator(); sv2.type = 'sawtooth'; sv2.frequency.value = 903; sd.connect(sv2.frequency); const s2 = gainN(0.4); sv2.connect(s2); s2.connect(siren.f); sv2.start();
+    siren.lfo = sl;
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, start, { capture: true, passive: true }));
 
@@ -105,6 +111,7 @@ const SFX = (() => {
       set(wind.g.gain, windy * (0.6 + 0.4 * Math.sin(performance.now() / 2300)), 0.6);
       set(rain.g.gain, T.weather === 'rain' ? 0.07 : 0, 0.5);
       set(horde.g.gain, over ? 0 : Math.min(0.16, hordeN * 0.012), 0.4);
+      set(siren.g.gain, SIREN.on && !over ? 0.05 : 0, 0.06);
     },
     kill(sp, sharp) {
       if (!gate('kill', 0.04)) return;
@@ -143,6 +150,7 @@ const SFX = (() => {
     // semburan api: whoosh menyapu + gemuruh rendah + derak
     fire() { burst(1.1, 'bandpass', 300, 0.7, 0.8, 2400); burst(1.8, 'lowpass', 500, 0.55, 0.6, 120, 0.05); tone(70, 38, 1.2, 'sawtooth', 0.18);
       for (let i = 0; i < 18; i++) burst(0.03, 'highpass', rr(2500, 5000), rr(0.08, 0.2), 1, 0, 0.2 + Math.random() * 2.2); },
+    whoop(on) { tone(on ? 500 : 1300, on ? 1300 : 450, 0.35, 'square', 0.06); },
     ready() { tone(880, 880, 0.12, 'triangle', 0.14); tone(1320, 1320, 0.2, 'triangle', 0.12, 0.08); burst(0.25, 'bandpass', 1200, 0.1, 1, 3000, 0.02); },
     // zombie tertabrak tapi belum mati: dentum daging + erang
     zhit(type) { if (!gate('zhit', 0.07)) return; const big = type === 2;

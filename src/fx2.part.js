@@ -51,6 +51,7 @@ headL.castShadow = true; headL.shadow.mapSize.set(1024, 1024); headL.shadow.bias
 const headT = new THREE.Object3D(); car.add(headL, headT); headT.position.set(0, -1.2, 14); headL.target = headT;
 const tailL = new THREE.PointLight('#ff2a1a', 0, 7, 2); car.add(tailL);
 const fireL = new THREE.PointLight('#ff7a2a', 0, 30, 1.25); scene.add(fireL);
+const sirenL = new THREE.PointLight('#ff2a2a', 0, 16, 1.4); car.add(sirenL); sirenL.position.set(0, 2.6, -0.15);
 // berkas sorot lampu depan (kerucut tembus pandang)
 const lbGeo = new THREE.ConeGeometry(2.6, 12, 18, 1, true).translate(0, -6, 0).rotateX(-Math.PI / 2);
 const beamMat = new THREE.MeshBasicMaterial({ color: '#fff2c0', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
@@ -167,5 +168,32 @@ timeBtns.forEach(b => b.onclick = () => {
   say(`Waktu: ${b.textContent}`);
 });
 syncTime();
-function updateFx2(dt) { updateLight(dt); updateFire(dt); updateGlow(dt); exhaust(dt); syncFireHud(); }
+function updateFx2(dt) { updateSiren(dt); updateLight(dt); updateFire(dt); updateGlow(dt); exhaust(dt); syncFireHud(); }
 window.__fire = FIRE; window.__time = TIME; window.__fireSkill = fireSkill;
+
+// ---------- sirene mobil polisi ----------
+const sirenBtn = document.getElementById('sirenbtn');
+const RED = new THREE.Color('#ff2a2a'), BLUE = new THREE.Color('#2a6bff'), DIM_R = new THREE.Color('#5a1414'), DIM_B = new THREE.Color('#142a5a');
+function toggleSiren(force) {
+  if (!CM.police) { say('🚨 Sirene hanya ada di mobil Polisi (pilih di ⚙)'); return; }
+  SIREN.on = force !== undefined ? force : !SIREN.on; SFX.whoop(SIREN.on);
+  say(SIREN.on ? '🚨 Sirene nyala: zombie berdatangan!' : 'Sirene mati');
+}
+function syncSirenUi() {
+  sirenBtn.hidden = !CM.police;
+  sirenBtn.setAttribute('aria-pressed', SIREN.on ? 'true' : 'false');
+}
+function updateSiren(dt) {
+  if (G.over) SIREN.on = false;
+  syncSirenUi();
+  if (!SIREN.on) { SIREN.red.color.copy(CM.police ? DIM_R : RED); SIREN.blue.color.copy(CM.police ? DIM_B : BLUE); sirenL.intensity = 0; return; }
+  SIREN.t += dt;
+  // pola kedip: merah-merah, biru-biru
+  const ph = (SIREN.t * 2.2) % 1, redOn = ph < 0.5 && (ph * 8 % 2) < 1.3, blueOn = ph >= 0.5 && ((ph - 0.5) * 8 % 2) < 1.3;
+  SIREN.red.color.copy(redOn ? RED : DIM_R); SIREN.blue.color.copy(blueOn ? BLUE : DIM_B);
+  sirenL.color.copy(redOn ? RED : BLUE); sirenL.intensity = (redOn || blueOn ? 1 : 0.15) * (14 + 26 * TIME.night);
+  // sirene memancing zombie dari jauh
+  if ((SIREN.lureT = (SIREN.lureT || 0) - dt) <= 0) { SIREN.lureT = 1; for (const o of Z) if (o.on && o.st === 0 && Math.hypot(o.x - S.x, o.z - S.z) < 70) o.lure = 3; }
+}
+sirenBtn.addEventListener('click', () => toggleSiren());
+window.__siren = SIREN;

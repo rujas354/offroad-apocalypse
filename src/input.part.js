@@ -8,6 +8,7 @@ addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input')) return;
   const k = e.key.toLowerCase();
   if (KEYMAP[k]) { K[KEYMAP[k]] = 1; e.preventDefault(); if (KEYMAP[k] === 'fire' && !e.repeat) K.fireQ = 1; }
+  if (k === 'v' && !e.repeat) toggleSiren();
   if (k === 'q') rotate(-1); if (k === 'e') rotate(1); if (k === 'r') resetCar();
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (KEYMAP[k]) K[KEYMAP[k]] = 0; });

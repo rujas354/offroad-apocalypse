@@ -165,6 +165,50 @@ function truckM() {
   return { wheels: [1.0, 1.3], f: 2.3, r: -2.15, hw: 1.0, by: 0.72, win: { x: BW / 2 + 0.04, y: 1.46, z: 0.2, l: 1.75 }, hood: { y: 1.2, z: 1.7, w: 1.55, l: 0.75, rx: Math.atan2(PEAK[1] - NOSE[1], NOSE[0] - PEAK[0]) }, rim: '#d2d5d9' };
 }
 
+// ---------- model 4: mobil polisi (sedan hitam-putih + lampu rotator) ----------
+const POL = { white: lam('#eef0ee'), black: lam('#1f2226'), blackD: lam('#16181b'), gold: lam('#e2b23a'),
+  red: new THREE.MeshBasicMaterial({ color: '#ff2a2a' }), blue: new THREE.MeshBasicMaterial({ color: '#2a6bff' }) };
+const SIREN = { on: false, t: 0, red: POL.red, blue: POL.blue };
+function policeM() {
+  bp(1.5, 0.18, 4.1, C.black, 0, 0.56, 0);
+  bp(1.84, 0.5, 4.3, POL.white, 0, 0.92, 0);               // badan putih
+  bp(1.86, 0.5, 1.25, POL.black, 0, 0.92, 1.55);            // moncong hitam
+  bp(1.86, 0.5, 0.95, POL.black, 0, 0.92, -1.7);            // bokong hitam
+  bp(1.6, 0.06, 1.2, POL.blackD, 0, 1.2, 1.5);              // kap
+  bp(1.6, 0.06, 0.85, POL.blackD, 0, 1.2, -1.68);           // bagasi
+  bp(1.66, 0.52, 1.95, POL.white, 0, 1.42, -0.2);           // kabin
+  bp(1.7, 0.06, 1.6, POL.white, 0, 1.71, -0.25);
+  bp(1.68, 0.34, 1.75, C.glass, 0, 1.43, -0.2);
+  bp(1.5, 0.42, 0.05, C.glass, 0, 1.42, 0.82, -0.55);
+  bp(1.5, 0.38, 0.05, C.glass, 0, 1.42, -1.2, 0.5);
+  for (const z of [0.25, -0.65]) bp(1.7, 0.36, 0.08, POL.white, 0, 1.43, z);
+  for (const s of [1, -1]) {
+    bp(0.04, 0.2, 0.2, POL.gold, s * 0.925, 0.98, 0.15);    // lencana di pintu
+    bp(0.02, 0.06, 2.2, POL.black, s * 0.93, 0.78, -0.1);   // lis bawah
+    for (const z of [1.38, -1.38]) bp(0.14, 0.2, 1.05, C.black, s * 0.92, 0.9, z);
+    bp(0.3, 0.14, 0.05, C.head, s * 0.6, 1.0, 2.16);
+    bp(0.1, 0.06, 0.05, C.amber, s * 0.82, 0.88, 2.16);
+    bp(0.24, 0.18, 0.04, C.tail, s * 0.7, 1.02, -2.16);
+    bp(0.14, 0.1, 0.07, C.black, s * 0.95, 1.34, 0.6);
+    bp(0.02, 0.12, 0.4, C.rust, s * 0.925, 0.82, -1.5);
+    bp(0.05, 0.28, 1.2, C.plate, s * 0.94, 1.08, -0.1);     // pelat las
+  }
+  // lampu rotator di atap: merah kiri, biru kanan
+  bp(1.35, 0.08, 0.32, POL.black, 0, 1.78, -0.15);
+  bp(0.55, 0.16, 0.28, POL.red, 0.36, 1.89, -0.15); bp(0.55, 0.16, 0.28, POL.blue, -0.36, 1.89, -0.15);
+  bp(0.14, 0.12, 0.26, C.chrome, 0, 1.88, -0.15);
+  // tameng dorong (push bar) di depan
+  bp(1.4, 0.1, 0.1, C.pipe, 0, 0.7, 2.32); bp(1.4, 0.1, 0.1, C.pipe, 0, 1.06, 2.32);
+  for (const x of [-0.6, 0.6]) bp(0.1, 0.5, 0.1, C.pipe, x, 0.88, 2.32);
+  for (const x of [-0.25, 0.25]) bp(0.08, 0.36, 0.08, C.pipe, x, 0.88, 2.33);
+  bp(1.1, 0.24, 0.04, C.trim, 0, 0.98, 2.16);
+  bp(1.9, 0.18, 0.16, C.black, 0, 0.7, -2.2);
+  bp(0.08, 0.7, 0.08, C.pipe, 0.75, 1.4, -1.9);             // antena
+  for (const x of [-0.55, -0.27, 0, 0.27, 0.55]) bp(0.04, 0.38, 0.04, C.pipe, x, 1.42, 0.86, -0.55);
+  bp(0.6, 0.22, 0.4, C.bag, -0.35, 1.32, -1.65); bp(0.3, 0.26, 0.45, C.jerry, 0.4, 1.36, -1.65);
+  return { wheels: [0.95, 1.35], f: 2.3, r: -2.25, hw: 0.95, by: 0.76, win: { x: 0.86, y: 1.42, z: -0.2, l: 1.8 }, hood: { y: 1.24, z: 1.5, w: 1.5, l: 1.1 }, rim: '#b8bcc2', police: true };
+}
+
 // ---------- senjata tajam, mengikuti ukuran tiap model ----------
 function buildWeapons(M) {
   W.saws = [];
@@ -186,7 +230,7 @@ function buildWeapons(M) {
   at(W.armor, box(M.hood.w, 0.05, M.hood.l, C.plate), 0, M.hood.y + 0.04, M.hood.z, M.hood.rx || 0);
   at(W.armor, box(1.7, 0.42, 0.06, C.plate), 0, 0.95, M.r - 0.06);
 }
-const CARS = { jeep: { n: 'Jip', build: jeepM }, pickup: { n: 'Pikap', build: pickupM }, truck: { n: 'Truk Baja', build: truckM } };
+const CARS = { jeep: { n: 'Jip', build: jeepM }, pickup: { n: 'Pikap', build: pickupM }, truck: { n: 'Truk Baja', build: truckM }, police: { n: 'Polisi', build: policeM } };
 let CK = 'jeep';
 try { const s = localStorage.getItem('zombie-car'); if (CARS[s]) CK = s; } catch (_) { /* abaikan */ }
 let CM = null;
@@ -195,6 +239,7 @@ function buildCar(key) {
   body.remove(cur); cur.traverse(o => { if (o.geometry && o.geometry !== undefined) o.geometry.dispose(); });
   cur = new THREE.Group(); body.add(cur);
   CM = CARS[key].build();
+  if (!CM.police) SIREN.on = false;
   buildWeapons(CM);
   const [wx, wz] = CM.wheels;
   WHEELS.forEach((p, i) => { p[0] = i % 2 ? -wx : wx; p[1] = i < 2 ? wz : -wz; wheels[i].x = p[0]; wheels[i].z = p[1]; wheels[i].piv.position.set(p[0], WR, p[1]); wheels[i].rimM.color.set(CM.rim); });

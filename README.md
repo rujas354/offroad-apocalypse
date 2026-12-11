@@ -10,10 +10,10 @@ Ram zombies, smash supply crates to collect sharp weapons for your car, and surv
 | Desktop | Mobile (landscape) |
 | --- | --- |
 | **↑ / W** throttle · **↓ / S** brake/reverse · **← →** steer | Auto throttle; drag on the left side of the screen to steer |
-| **Space** drift · **H / F** fire ring (15 s cooldown) | **🔥 Fire**, **Brake** and **Drift** buttons |
+| **Space** drift · **H / F** fire ring (15 s cooldown) · **V** siren (Police car) | **🔥 Fire**, **🚨 Siren**, **Brake** and **Drift** buttons |
 | **R** back to the track · **Q / E** rotate camera · **M** sound | ⚙ button for settings |
 
-In ⚙ settings you can pick a **car** (Jeep, Pickup, Steel Truck), an **atmosphere** (Wasteland, Normal, Snow, Desert, Rain, Sunset),
+In ⚙ settings you can pick a **car** (Jeep, Pickup, Steel Truck, Police), an **atmosphere** (Wasteland, Normal, Snow, Desert, Rain, Sunset),
 a **time of day** (Cycle, Day, Night), a render style (Pixel, ASCII, 3D) and the sound volume.
 At night the headlights switch on by themselves.
 
@@ -21,6 +21,7 @@ At night the headlights switch on by themselves.
 Zombies take **2–3 hits**: walkers and runners take 2, big brutes take 3. Each hit throws them through the air, and they get back up.
 Weapons and higher speed hit harder, and running over a zombie lying on the ground also counts as a hit.
 The **fire ring** sprays a circle of flame around the car that knocks zombies back and sets them burning.
+The **Police car** has a siren and red/blue flashing lights that light up the area, but the noise draws zombies from far away.
 Drive slowly into zombies and they grab your car, so speed up or drift to throw them off.
 
 ## Run locally
@@ -35,7 +36,7 @@ npm start       # open http://localhost:8080
 
 - `index.html` — HUD, settings panel, touch controls
 - `src/world.part.js` — terrain, atmospheres, buildings, trees, minimap
-- `src/car.part.js` — three car models and their weapons
+- `src/car.part.js` — four car models and their weapons
 - `src/fx.part.js` — dust, skid marks, car state
 - `src/input.part.js` — keyboard, joystick, camera, pixel/ASCII rendering
 - `src/sfx.part.js` — all sound effects (synthesized with Web Audio, no audio files)
