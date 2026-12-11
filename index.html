@@ -27,7 +27,7 @@ body{font:16px/1.4 "Pixelify Sans",system-ui,sans-serif;color:var(--cream);-webk
 .dash .big{font-size:36px;line-height:1;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}
 .dash .u{font-size:13px;opacity:.8}
 .dash .best{font-size:12px;opacity:.85;white-space:nowrap}
-#gear,#fs{position:fixed;top:calc(12px + var(--st));right:calc(12px + var(--sr));width:44px;height:44px;padding:0;font-size:22px;z-index:4}
+#gear,#fs{opacity:.6;position:fixed;top:calc(12px + var(--st));right:calc(12px + var(--sr));width:44px;height:44px;padding:0;font-size:22px;z-index:4}
 #fs{right:calc(64px + var(--sr))}
 .stack{position:fixed;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:6;width:max-content;max-width:min(460px,calc(100vw - 24px))}
 #topstack{top:calc(12px + var(--st))}
@@ -57,11 +57,12 @@ output{flex:0 0 40px;text-align:right;font-size:14px}
 .ctl{position:fixed;display:none;bottom:calc(18px + var(--sb));z-index:4;width:250px;height:210px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .ctl-l{left:calc(18px + var(--sl))}.ctl-r{right:calc(18px + var(--sr))}
 body.paused .ctl{display:none!important}
+body.paused #gear,#gear:hover,#fs:hover{opacity:1}
 /* tombol ala game mobile: bulat penuh, hitam transparan, ikon saja */
-.ctl button{position:absolute;padding:0;min-width:0;min-height:0;border-radius:50%;background:rgba(0,0,0,.36);border:2px solid rgba(255,255,255,.32);box-shadow:none;color:#fff;
+.ctl button{opacity:.6;position:absolute;padding:0;min-width:0;min-height:0;border-radius:50%;background:rgba(0,0,0,.36);border:2px solid rgba(255,255,255,.32);box-shadow:none;color:#fff;
   display:grid;place-items:center;touch-action:none;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(1px);transition:background .08s,transform .08s}
 .ctl button:hover{background:rgba(0,0,0,.36)}
-.ctl button[aria-pressed=true]{background:rgba(255,255,255,.3);border-color:rgba(255,255,255,.75);color:#fff;transform:scale(.94)}
+.ctl button[aria-pressed=true]{opacity:.85;background:rgba(255,255,255,.3);border-color:rgba(255,255,255,.75);color:#fff;transform:scale(.94)}
 .ctl svg{width:46%;height:46%;fill:currentColor;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
 .ctl .big{width:96px;height:96px}
 .ctl .mid{width:74px;height:74px}
