@@ -83,6 +83,11 @@ output{flex:0 0 40px;text-align:right;font-size:14px}
 body{--night:0}
 #game{filter:saturate(calc(1 + var(--night) * .15))}
 #shpanel{top:calc(70px + var(--st));right:calc(12px + var(--sr));padding:6px 12px 8px;width:190px;font-size:12px}
+#buildpanel{top:calc(196px + var(--st));right:calc(12px + var(--sr));padding:6px 10px 8px;width:190px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+#buildpanel[hidden]{display:none}
+#buildpanel button{font-size:12px;padding:6px 4px}
+#buildpanel button:disabled{opacity:.5}
+#woodpop{background:#6b4429}
 #shpanel .shname{font-size:13px;opacity:.85}
 #shpanel .hp{margin:4px 0;width:160px}
 #shpanel .shrow b{color:var(--gold)}
@@ -111,6 +116,7 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:22px;background:#8d8a6a;z-index:10}
 @media (pointer:coarse){
   #shpanel{top:calc(8px + var(--st));right:calc(118px + var(--sr));width:180px;padding:4px 10px 6px}
+  #buildpanel{top:calc(140px + var(--st));right:calc(118px + var(--sr));width:180px}
 
   #joy{display:block}.tbtn{display:flex}
   .keys{display:none}
@@ -136,13 +142,20 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
 <div class="panel" id="shpanel" aria-label="Status shelter">
   <div class="shname">🏠 Shelter</div>
   <div class="hp" role="meter" aria-label="Nyawa shelter" aria-valuemin="0" aria-valuemax="100"><div id="shhp"></div><span id="shhptx">100</span></div>
-  <div class="shrow">🔫 Amunisi <b id="shammo">60</b></div>
+  <div class="shrow">🔫 Amunisi <b id="shammo">60</b> · 🪵 Gudang <b id="shstock">0</b></div>
+  <div class="shrow">🚙 Kayu di mobil <b id="shwood">0/60</b></div>
   <div class="shmis" id="shmis">✔ Shelter aman</div>
+</div>
+<div class="panel" id="buildpanel" hidden>
+  <div class="shname">🔨 Bangun · gudang <b id="stock">0</b> 🪵</div>
+  <button id="btower">🗼 Menara</button>
+  <button id="bwall">🧱 Tembok</button>
 </div>
 <div class="stack" id="topstack">
   <div class="pop" id="killpop" hidden></div>
   <div class="pop" id="air" hidden></div>
   <div class="pop" id="drift" hidden>DRIFT!</div>
+  <div class="pop" id="woodpop" hidden></div>
 </div>
 <div class="stack" id="botstack">
   <div class="toast" id="toast" role="status" hidden></div>
@@ -210,7 +223,7 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
     <b>↑</b> maju · <b>↓</b> rem / mundur · <b>← →</b> belok<br>
     <b>Spasi</b> drift · <b>R</b> kembali ke lintasan<br>
     Tabrak zombie untuk membasmi. Hancurkan <b>peti hijau</b> untuk dapat senjata.<br>
-    <b>Q / E</b> putar kamera · <b>scroll</b> zoom · <b>M</b> suara · <b>H / F</b> semburan api (isi ulang 15 dtk) · <b>V</b> sirene (mobil Polisi)
+    <b>Q / E</b> putar kamera · <b>scroll</b> zoom · <b>M</b> suara · <b>H / F</b> semburan api (isi ulang 15 dtk) · <b>V</b> sirene (mobil Polisi)<br>Tabrak pohon untuk kayu · <b>B</b> bangun menara · <b>U</b> upgrade tembok (dekat shelter)
   </div>
 </div>
 

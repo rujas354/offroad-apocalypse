@@ -28,7 +28,7 @@ function survivor(x, y, z, k) {
 function shelterBuild() {
   const cx = SH.x, cz = SH.z, cy = SH.y = heightAt(cx, cz), Rw = SH.R;
   SH.gate = Math.atan2(-cz, -cx); // gerbang menghadap ke tengah map (ke lintasan)
-  Object.assign(SH, { hp: SH.max, ammo: 60, waveT: 45, alarmT: 0, kills: 0, shooters: [] });
+  Object.assign(SH, { max: 100, hp: 100, wood: 0, towers: [], wallLv: 1, ammo: 60, waveT: 45, alarmT: 0, kills: 0, shooters: [] });
   Object.assign(MIS, { st: 0, t: 10, n: 0 }); if (MIS.mark) { world.remove(MIS.mark); MIS.mark = null; } setCargo(false);
   const g = new THREE.Group(), wood = MAT.wood, dw = MAT.darkWood, metal = lam('#6a7078'), rust = lam('#8a4a26'), canvas = lam('#c8b890'), canvas2 = lam('#7a8a5a'), sand = lam('#a89870');
   // lantai tanah padat
@@ -100,7 +100,8 @@ const cargoG = new THREE.Group(); car.add(cargoG); cargoG.visible = false;
   at(cargoG, box(0.7, 0.36, 0.5, dark), 0, 0.4, 0.05); at(cargoG, box(0.2, 0.04, 0.5, white), 0, 0.59, 0.05);
   cargoG.traverse(o => { if (o.isMesh) o.castShadow = true; });
 }
-function setCargo(on) { cargoG.visible = on; cargoG.position.set(0, (CM.roof || 2.1) + 0.3, -0.5); }
+const CARGOPOS = { jeep: [2.3, 0.0], pickup: [2.12, -0.1], truck: [2.28, -0.05], police: [1.47, -1.72] };
+function setCargo(on) { const [y, z] = CARGOPOS[CK] || [2.3, 0]; cargoG.visible = on; cargoG.position.set(0, y, z); }
 
 // ---------- penanda misi & panah penunjuk ----------
 function missionMark(x, z) {
@@ -133,14 +134,14 @@ function tracer(a, b) {
 }
 
 // ---------- HUD shelter ----------
-const shHp = document.getElementById('shhp'), shHpTx = document.getElementById('shhptx'), shAmmo = document.getElementById('shammo'), shMis = document.getElementById('shmis'), shPanel = document.getElementById('shpanel');
+const shWood = document.getElementById('shwood'), shStock = document.getElementById('shstock'), shHp = document.getElementById('shhp'), shHpTx = document.getElementById('shhptx'), shAmmo = document.getElementById('shammo'), shMis = document.getElementById('shmis'), shPanel = document.getElementById('shpanel');
 let shLast = '';
 function syncShelterHud() {
   const hp = Math.ceil(SH.hp), d = MIS.st === 1 ? Math.hypot(MIS.x - S.x, MIS.z - S.z) : MIS.st === 2 ? Math.max(0, Math.hypot(SH.x - S.x, SH.z - S.z) - SH.R) : 0;
   const mis = MIS.st === 1 ? `📦 Ambil supply · ${Math.round(d)} m` : MIS.st === 2 ? `🏠 Antar ke shelter · ${Math.round(d)} m` : SH.ammo < 40 ? '📦 Misi supply segera…' : '✔ Shelter aman';
-  const key = `${hp}|${SH.ammo}|${mis}|${SH.alarmT > 0}`;
+  const key = `${hp}|${SH.max}|${SH.ammo}|${mis}|${SH.alarmT > 0}|${WOOD.car}|${SH.wood}`;
   if (key === shLast) return; shLast = key;
-  shHp.style.width = hp + '%'; shHp.style.background = hp > 50 ? '#7bc043' : hp > 25 ? '#f3c13a' : '#e0412f';
+  shHp.style.width = (hp / SH.max * 100) + '%'; shWood.textContent = `${WOOD.car}/${WOOD.cap}`; shStock.textContent = SH.wood; shHp.style.background = hp / SH.max > 0.5 ? '#7bc043' : hp / SH.max > 0.25 ? '#f3c13a' : '#e0412f';
   shHpTx.textContent = hp; shAmmo.textContent = SH.ammo; shMis.textContent = mis;
   shPanel.classList.toggle('alarm', SH.alarmT > 0);
 }
@@ -185,7 +186,7 @@ function updateShelter(dt, t) {
     }
   }
   // zombie yang memukul tembok menguras nyawa shelter
-  if (attackers) { SH.hp -= dt * attackers * 0.45; if (SH.alarmT < -6) { SH.alarmT = 3; SFX.alarm(); say('⚠ Shelter diserang! Bantu tabrak zombie di tembok'); } }
+  if (attackers) { SH.hp -= dt * attackers * 0.45 * (1.2 - 0.2 * SH.wallLv); if (SH.alarmT < -6) { SH.alarmT = 3; SFX.alarm(); say('⚠ Shelter diserang! Bantu tabrak zombie di tembok'); } }
   // gelombang serangan ke shelter
   SH.waveT -= dt;
   if (SH.waveT <= 0) {

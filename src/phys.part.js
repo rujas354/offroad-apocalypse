@@ -26,7 +26,7 @@ function collide() {
     const d = Math.hypot(dx, dz), m = t.r + RAD;
     if (d >= m || d < 1e-4 || S.y - t.y > 2.5) continue;
     if (sp > 4.5) {
-      t.st = 1; t.av = 0.5 + sp * 0.07; SFX.tree();
+      t.st = 1; t.av = 0.5 + sp * 0.07; SFX.tree(); woodGain(t);
       t.axis.set(S.vz, 0, -S.vx).normalize();
       hideTree(t); t.g = makeTreeGroup(t); t.q0 = t.g.quaternion.clone();
       S.vx *= 0.82; S.vz *= 0.82; S.shake = Math.max(S.shake, 0.45); S.suspV -= 1;
@@ -211,6 +211,7 @@ function frame(now) {
   updateZ(dt, t);
   updateFx2(dt);
   updateShelter(dt, t);
+  updateBuild(dt);
   SFX.update(dt, info.sp, info.vl, !G.over && (K.gas || (autoGas && !K.brake)), S.air, G.over);
 
   car.position.set(S.x, S.y, S.z);

@@ -158,6 +158,8 @@ const SFX = (() => {
       burst(0.06, 'highpass', 1800, 0.35 * k, 0.7); burst(0.14, 'lowpass', 700, 0.3 * k, 1, 200); tone(rr(150, 190), 60, 0.08, 'square', 0.08 * k); },
     alarm() { for (let i = 0; i < 3; i++) { tone(660, 660, 0.18, 'square', 0.06, i * 0.42); tone(880, 880, 0.18, 'square', 0.06, i * 0.42 + 0.2); } },
     deliver() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.22, 'triangle', 0.14, i * 0.09)); burst(0.4, 'highpass', 4000, 0.08, 0.5, 0, 0.45); },
+    wood() { burst(0.09, 'bandpass', 420, 0.5, 2); tone(180, 90, 0.12, 'triangle', 0.25); [0, 1].forEach(i => tone(880 + i * 220, 880 + i * 220, 0.08, 'triangle', 0.08, 0.1 + i * 0.07)); },
+    build() { for (let i = 0; i < 6; i++) { burst(0.05, 'bandpass', rr(500, 900), 0.4, 3, 0, i * 0.2); tone(rr(140, 200), 80, 0.08, 'square', 0.1, i * 0.2); } burst(0.8, 'lowpass', 400, 0.3, 0.7, 100, 1.2); },
     whoop(on) { tone(on ? 500 : 1300, on ? 1300 : 450, 0.35, 'square', 0.06); },
     ready() { tone(880, 880, 0.12, 'triangle', 0.14); tone(1320, 1320, 0.2, 'triangle', 0.12, 0.08); burst(0.25, 'bandpass', 1200, 0.1, 1, 3000, 0.02); },
     // zombie tertabrak tapi belum mati: dentum daging + erang

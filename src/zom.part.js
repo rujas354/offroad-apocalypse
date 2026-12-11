@@ -497,7 +497,7 @@ const carBtns = document.querySelectorAll('[data-car]');
 const syncCar = () => carBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.car === CK));
 carBtns.forEach(b => b.onclick = () => {
   if (b.dataset.car === CK) return;
-  buildCar(b.dataset.car); syncCar(); SFX.horn(); placeLights();
+  buildCar(b.dataset.car); syncCar(); SFX.horn(); placeLights(); syncLogs(); if (cargoG.visible) setCargo(true);
   try { localStorage.setItem('zombie-car', CK); } catch (_) { /* abaikan */ }
   say(`Mobil: ${CARS[CK].n}`);
 });

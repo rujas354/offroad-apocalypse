@@ -24,6 +24,9 @@ The **fire ring** sprays a circle of flame around the car that knocks zombies ba
 A **survivor shelter** stands near the start. Five survivors on its walls and towers shoot zombies, but every shot uses ammo.
 Zombie hordes attack the shelter from time to time, and each zombie hitting the wall lowers the shelter's health. If the shelter falls, you lose.
 Supply missions keep it going: follow the yellow arrow to a supply drop, pick it up (it rides on your roof) and bring it back for ammo and repairs.
+**Build the shelter up with wood.** Smashing a tree gives 5, 10 or 15 logs depending on its size, and the logs pile up on your car (up to 60).
+Drive to the shelter to unload them into its store. Near the shelter a build panel appears: spend 100 logs on a **gun tower** (up to 4, each with a new shooter)
+or on a **wall upgrade** (steel plates, then outward spikes: more max health and less damage taken). Keys: **B** tower, **U** wall.
 Red **bombs** 💣 lie around the map and sometimes drop from crates. They blow up as soon as you pick them up and destroy every zombie nearby.
 The **Police car** has a siren and red/blue flashing lights that light up the area, but the noise draws zombies from far away.
 Drive slowly into zombies and they grab your car, so speed up or drift to throw them off.
@@ -46,6 +49,7 @@ npm start       # open http://localhost:8080
 - `src/sfx.part.js` — all sound effects (synthesized with Web Audio, no audio files)
 - `src/zom.part.js` — zombies (types, hits, knockdown and get-up), crates, items, health, game over
 - `src/shelter.part.js` — survivor shelter, shooters, shelter health, supply missions
+- `src/build.part.js` — wood from trees, logs on the car, gun towers and wall upgrades
 - `src/fx2.part.js` — day/night lighting, headlights, glowing fire/spark particles, fire-ring skill
 - `src/phys.part.js` — car physics and the main loop
 
