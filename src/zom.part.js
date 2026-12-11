@@ -76,7 +76,7 @@ const ZN = 260;
 // bentuk organik: anggota tubuh meruncing, dada membungkuk, tengkorak & tangan bergumpal (bukan kotak lagi)
 const zg = (...gs) => { const g = mergeGeometries(gs.map(x => (x.index ? x.toNonIndexed() : x)), false); g.computeVertexNormals(); return g; };
 const zCyl = (rt, rb, h, y, n = 6) => new THREE.CylinderGeometry(rt, rb, h, n).translate(0, y, 0);
-const zBlob = (r, x, y, z, sx = 1, sy = 1, sz = 1, k = 0.3, seed = 1) => jitter(new THREE.IcosahedronGeometry(r, 1).toNonIndexed(), k, seed).scale(sx, sy, sz).translate(x, y, z);
+const zBlob = (r, x, y, z, sx = 1, sy = 1, sz = 1, k = 0.3, seed = 1) => jitter(new THREE.IcosahedronGeometry(r, 1), k, seed).scale(sx, sy, sz).translate(x, y, z);
 const zLeg = () => zg(zCyl(0.1, 0.075, 0.36, -0.17), zCyl(0.075, 0.055, 0.34, -0.5), zBlob(0.08, 0, -0.68, 0.06, 0.9, 0.55, 1.5, 0.2, 3));
 const zArm = s => zg(zCyl(0.07, 0.055, 0.28, -0.13, 5), zCyl(0.055, 0.04, 0.26, -0.38, 5), zBlob(0.065, 0, -0.55, 0.01, 1, 1.25, 0.8, 0.45, s));
 const zGeo = [
@@ -144,17 +144,69 @@ function pushOut(o) {
 }
 
 // ---------- bangkai mobil & peti suplai (dibangun ulang bersama dunia) ----------
+// cat pudar + karat menjalar + lubang karat; di-cache per warna
+const RUSTT = {};
+function rustTex(paint, burnt) {
+  const key = paint + burnt; if (RUSTT[key]) return RUSTT[key];
+  const sd = Object.keys(RUSTT).length * 17.3;
+  return RUSTT[key] = ctex(32, 32, (g, w, h) => {
+    const base = new THREE.Color(paint), c = new THREE.Color(), rA = new THREE.Color(burnt ? '#4a2a1a' : '#8a4a22'), rB = new THREE.Color(burnt ? '#2a1c16' : '#5e2e16'), hole = new THREE.Color('#1a120e');
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const n = fbm(x / 7 + sd, y / 7 - sd), n2 = vnoise(x / 2.5 + sd, y / 2.5), streak = vnoise(x / 1.5 + sd, y / 14) * (y / h);
+      c.copy(base).multiplyScalar(0.78 + 0.22 * n2 + (rnd() - 0.5) * 0.08);            // cat pudar tak rata
+      const r = n + streak * 0.35 + (burnt ? 0.25 : 0);
+      if (r > 0.5) c.lerp(rA, ss(0.5, 0.62, r) * 0.9);
+      if (r > 0.66) c.lerp(rB, ss(0.66, 0.78, r));
+      if (r > 0.84 && n2 > 0.55) c.copy(hole);                                         // keropos tembus
+      if (rnd() < 0.03) c.multiplyScalar(1.25);                                        // goresan
+      g.fillStyle = '#' + c.getHexString(); g.fillRect(x, y, 1, 1);
+    }
+  }, [1, 1]);
+}
+// pelat penyok: kotak bersegmen lalu tiap titik didorong acak (posisi sama → tetap rapat)
+function dentBox(w, h, d, k, crush = 0) {
+  const geo = new THREE.BoxGeometry(w, h, d, 3, 2, 5), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const hh = hash2(x * 13.1 + z * 7.7, y * 11.3 + w), h2 = hash2(hh * 31, z * 3.1);
+    x *= 1 - hh * k; y *= 1 - h2 * k * 1.4; z *= 1 - hash2(h2 * 7, x) * k * 0.5;
+    if (crush && z > d / 2 - 0.5) { z -= crush * (0.5 + hh * 0.6); y -= crush * 0.4 * h2; x *= 1 - crush * 0.25 * hh; }    // ujung remuk
+    p.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals(); return geo;
+}
 function wreck(x, z, rot) {
-  const g = new THREE.Group(), burnt = rnd() < 0.35;
-  const paint = lam(burnt ? '#3e3632' : pick(['#6a7a7a', '#8a6a4a', '#5a6a4a', '#7a5a5a', '#8a8a7a', '#4a5a6a'])), rs = lam('#7a4426'), dk = lam('#1e1f22');
-  at(g, box(1.7, 0.55, 3.7, paint), 0, 0.6, 0); at(g, box(1.5, 0.5, 1.7, paint), 0, 1.12, -0.25);
-  at(g, box(1.52, 0.34, 0.05, dk), 0, 1.15, 0.62, -0.3); at(g, box(1.52, 0.3, 0.05, dk), 0, 1.15, -1.12, 0.3);
-  for (const s of [1, -1]) { at(g, box(0.04, 0.3, 1.3, dk), s * 0.76, 1.14, -0.25); at(g, box(0.03, 0.2, R(0.4, 0.9), rs), s * 0.86, 0.55, R(-1.2, 1.2)); }
-  at(g, box(0.9, 0.04, 0.8, rs), R(-0.3, 0.3), 0.9, 1.2);
-  for (const [sx, sz] of [[1, 1.2], [-1, 1.2], [1, -1.2], [-1, -1.2]]) if (rnd() < 0.7) at(g, new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 8), dk), sx * 0.78, 0.33, sz, 0, 0, Math.PI / 2);
-  g.position.set(x, heightAt(x, z) + 0.05, z); g.rotation.set(R(-0.05, 0.05), rot, R(-0.08, 0.08));
+  const g = new THREE.Group(), burnt = rnd() < 0.35, col0 = burnt ? '#3e3632' : pick(['#6a7a7a', '#8a6a4a', '#5a6a4a', '#7a5a5a', '#8a8a7a', '#4a5a6a', '#9a8a5a', '#5a4a3a']);
+  const paint = new THREE.MeshLambertMaterial({ map: rustTex(col0, burnt), flatShading: true }), rs = lam('#6a3418'), dk = lam('#141416'), tire = lam('#1e1f22'), glassB = lam('#3a4a52');
+  const frontCrush = rnd() < 0.6 ? R(0.3, 0.9) : 0, roofCrush = rnd() < 0.45 ? R(0.55, 0.8) : 1;
+  const body = new THREE.Mesh(dentBox(1.7, 0.55, 3.7, 0.09, frontCrush), paint); at(g, body, 0, 0.6, 0);
+  const cab = new THREE.Mesh(dentBox(1.5, 0.5, 1.7, 0.12), paint); at(g, cab, R(-0.05, 0.05), 0.87 + 0.25 * roofCrush, -0.25, 0, 0, R(-0.08, 0.08)); cab.scale.y = roofCrush;
+  // kaca: sebagian pecah (tinggal bingkai gelap), sebagian retak
+  for (const [zz, a] of [[0.62, -0.3], [-1.12, 0.3]]) at(g, box(1.5, 0.3 * roofCrush, 0.05, rnd() < 0.5 ? dk : glassB), 0, 0.88 + 0.27 * roofCrush, zz, a);
+  for (const sd of [1, -1]) {
+    at(g, box(0.04, 0.26 * roofCrush, 1.3, dk), sd * 0.76, 0.88 + 0.26 * roofCrush, -0.25);
+    if (rnd() < 0.35) { // pintu copot tergeletak di tanah
+      at(g, box(0.06, 0.5, 1.0, dk), sd * 0.86, 0.62, -0.1);
+      const door = new THREE.Mesh(dentBox(0.08, 0.6, 1.0, 0.15), paint); at(g, door, sd * R(1.5, 2.3), 0.08, R(-0.8, 0.6), Math.PI / 2 * sd * 0.98, R(-0.5, 0.5), 0);
+    }
+    for (let k = 0; k < 2; k++) at(g, box(0.03, R(0.12, 0.25), R(0.3, 0.8), rs), sd * 0.87, R(0.45, 0.7), R(-1.4, 1.4)); // koyak berkarat
+  }
+  // kap mesin: terbuka bengkok atau hilang
+  const hood = rnd();
+  if (hood < 0.4) { const hm = new THREE.Mesh(dentBox(1.5, 0.05, 1.1, 0.2), paint); at(g, hm, 0, 1.15, 1.25 - frontCrush * 0.3, R(-0.9, -0.5), R(-0.2, 0.2)); }
+  else if (hood < 0.7) at(g, box(1.2, 0.3, 0.8, dk), 0, 0.85, 1.3 - frontCrush * 0.4);                              // ruang mesin bolong
+  // bumper menggantung
+  const bmp = box(1.75, 0.14, 0.14, burnt ? dk : lam('#5a5e62')); at(g, bmp, R(-0.1, 0.1), rnd() < 0.5 ? 0.25 : 0.4, 1.9 - frontCrush * 0.9, 0, R(-0.3, 0.3), rnd() < 0.5 ? R(-0.35, 0.35) : 0);
+  // roda: hilang / kempis; kalau ada yang hilang bodi miring ke sana
+  let tiltX = 0, tiltZ = 0;
+  for (const [sx, sz] of [[1, 1.2], [-1, 1.2], [1, -1.2], [-1, -1.2]]) {
+    if (rnd() < 0.3) { tiltZ += sx * 0.07; tiltX += (sz > 0 ? 0.06 : -0.06); continue; }
+    const w = at(g, new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 8), tire), sx * 0.78, 0.3, sz, 0, 0, Math.PI / 2);
+    if (rnd() < 0.5) { w.scale.set(1, 1, 0.75); w.position.y = 0.24; }
+  }
+  g.position.set(x, heightAt(x, z) + 0.05, z); g.rotation.set(tiltX + R(-0.04, 0.04), rot, tiltZ + R(-0.06, 0.06));
   g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
-  addDeb(g, 1.5, 3.2, burnt ? '#3e3632' : '#7a6a5a');
+  addDeb(g, 1.5, 3.2, burnt ? '#3e3632' : '#7a4a2a');
+  (window.__wk ||= []).push([x, z]);
 }
 let crateMat = null;
 function crate(x, z) {

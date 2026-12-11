@@ -88,7 +88,7 @@ function resize() {
   grade.uniforms.texel.value.set(1 / rtW, 1 / rtH);
   const a = w / h; cam.top = viewH / 2; cam.bottom = -viewH / 2; cam.left = -viewH * a / 2; cam.right = viewH * a / 2; cam.updateProjectionMatrix();
 }
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 const grade = new THREE.ShaderMaterial({
   uniforms: { tScene: { value: lowRT.texture }, texel: { value: new THREE.Vector2(1, 1) }, night: { value: 0 }, dusk: { value: 0 }, tilt: { value: 0.0 }, wet: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',

@@ -300,7 +300,7 @@ function hitBuilding(B, imp, nx, nz, px, pz) {
   const c = BLD_COL[B.L.type] || T.stone;
   puff(px, S.y + 1, pz, 1.6, 8, 1.2, c, 1.2); sparks(px, S.y + 1, pz, 8, 6, 1);
   for (let i = 0; i < 3; i++) chunk(px + R(-1, 1), pz + R(-1, 1), nx, nz, imp * 0.5, c);
-  S.shake = Math.min(1, 0.4 + imp / 30); SFX.crash(imp); impactRing(px, S.y + 0.4, pz, '#ffd9a0', 1.4);
+  S.shake = Math.min(1, 0.4 + imp / 30); SFX.building(imp); impactRing(px, S.y + 0.4, pz, '#ffd9a0', 1.4);
   if (!B.hint) { B.hint = 1; if (!hitBuilding.told) { hitBuilding.told = 1; say('🏚 Bangunan bisa ditabrak sampai runtuh — tapi mobil ikut rusak & melambat'); } }
   if (B.hp > 0) return false;
   collapse(B, nx, nz, imp); S.vx *= 0.5; S.vz *= 0.5;
@@ -503,7 +503,7 @@ function jitter(geo, k, sx = 1.3) {
   geo.computeVertexNormals(); return geo;
 }
 function blobs(list, seedK = 1) { // list: [x, y, z, r, detail]
-  return mergeGeometries(list.map(([x, y, z, r, d = 1], i) => jitter(new THREE.IcosahedronGeometry(r, d).toNonIndexed(), 0.42, i * 7.3 + seedK).translate(x, y, z)), false);
+  return mergeGeometries(list.map(([x, y, z, r, d = 1], i) => jitter(new THREE.IcosahedronGeometry(r, d), 0.42, i * 7.3 + seedK).translate(x, y, z)), false);
 }
 function tiers(list, seedK = 1) { // list: [y, r, h, rot]
   return mergeGeometries(list.map(([y, r, h, rot], i) => jitter(new THREE.ConeGeometry(r, h, 8, 2).toNonIndexed(), 0.34, i * 5.1 + seedK).rotateY(rot).translate(R(-0.08, 0.08), y, R(-0.08, 0.08))), false);

@@ -93,7 +93,7 @@ function updateWorld(dt, t) {
     if (tr.ang >= 1.5) {
       tr.ang = 1.5;
       if (tr.av > 0.8) {
-        SFX.thud();
+        SFX.treeFall();
         tr.av *= -0.22; const dx = -tr.axis.z, dz = tr.axis.x;
         for (const k of [1.5, 2.5, 3.5]) puff(tr.x + dx * k * tr.s, tr.y, tr.z + dz * k * tr.s, 1.8, 5, 0.8);
         puff(tr.x + dx * 3 * tr.s, tr.y + 0.5, tr.z + dz * 3 * tr.s, 2, 8, 0.6, tr.cols[1] || T.dust); S.shake = Math.max(S.shake, 0.12);
@@ -158,7 +158,7 @@ function physics(dt) {
         for (const [lx, lz] of WHEELS) { const [x, z] = wpos(lx, lz); puff(x, g, z, 2.6, Math.round(4 + imp), 1.1, T.dust, 1.2); }
       }
     }
-    S.y = g; S.vy = clamp((g - S.prevG) / dt, -16, 16); S.grounded = true; S.air = 0;
+    S.y = g; S.vy = dt > 0 ? clamp((g - S.prevG) / dt, -16, 16) : 0; S.grounded = true; S.air = 0;
   } else { S.grounded = S.y - g < 0.03; if (!S.grounded) S.air += dt; }
   S.prevG = g;
 
@@ -169,7 +169,7 @@ function physics(dt) {
     S.pitch = damp(S.pitch, clamp(traj, -0.45, 0.5), 1.6, dt); S.roll = damp(S.roll, 0, 1.5, dt);
   }
   S.suspV += (-55 * S.susp - 7.5 * S.suspV) * dt; S.susp += S.suspV * dt; S.susp = clamp(S.susp, -0.3, 0.2);
-  const acc = (vf - S.lastVf) / dt; S.lastVf = vf;
+  const acc = dt > 0 ? (vf - S.lastVf) / dt : 0; S.lastVf = vf;
   S.bodyP = damp(S.bodyP, clamp(acc * 0.006, -0.08, 0.08), 6, dt);
   S.bodyR = damp(S.bodyR, clamp(-S.yawRate * vf * 0.012, -0.12, 0.12), 6, dt);
 
@@ -213,7 +213,7 @@ let bestAir = 0, last = performance.now(), t = 0;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lastInfo = { sp: 0, vl: 0 };
 function frame(now) {
-  const rdt = Math.min((now - last) / 1000, 0.05); last = now;
+  const rdt = Math.max(0, Math.min((now - last) / 1000, 0.05)); last = now; // stempel rAF bisa lebih awal dari "last": dt negatif meledakkan damp()
   const dt = PAUSED ? 0 : rdt; t += dt;
   yaw = damp(yaw, yawTarget, 8, rdt);
   let info = lastInfo;

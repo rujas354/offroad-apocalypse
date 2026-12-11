@@ -75,7 +75,7 @@ function jeepM() {
   bp(1.95, 0.2, 0.2, C.black, 0, 0.74, -1.92);
   for (const z of [0.3, -0.38, -1.05]) bp(1.55, 0.04, 0.05, C.black, 0, 1.97, z);
   bp(1.3, 0.13, 0.13, C.black, 0, 2.03, 0.5);
-  for (const x of [-0.45, -0.15, 0.15, 0.45]) bp(0.2, 0.09, 0.04, C.head, x, 2.03, 0.58);
+  roofLamps([-0.45, -0.15, 0.15, 0.45], 2.05, 0.56);
   bp(0.34, 0.27, 0.5, C.jerry, 0.4, 2.12, -0.75); bp(0.34, 0.27, 0.3, C.redCan, 0.4, 2.12, -1.2);
   bp(0.6, 0.22, 0.45, C.bag, -0.3, 2.1, -0.6);
   bp(0.1, 0.78, 0.1, C.black, 0.92, 1.55, 0.62); bp(0.14, 0.1, 0.22, C.black, 0.92, 1.95, 0.66);
@@ -112,7 +112,7 @@ function pickupM() {
     bp(0.06, 0.95, 0.06, C.pipe, s * 0.72, 1.85, -0.78);   // roll bar
   }
   bp(1.5, 0.06, 0.06, C.pipe, 0, 2.3, -0.78);
-  for (const x of [-0.45, -0.15, 0.15, 0.45]) bp(0.2, 0.12, 0.05, C.head, x, 2.36, -0.74);
+  roofLamps([-0.45, -0.15, 0.15, 0.45], 2.38, -0.72);
   bp(1.7, 0.45, 0.08, PM.paint, 0, 1.1, -2.5);              // pintu bak
   bp(1.7, 0.45, 0.06, PM.paint, 0, 1.1, -0.7);
   bp(1.25, 0.32, 0.04, C.chrome, 0, 1.0, 2.16);             // gril krom
@@ -159,7 +159,7 @@ function truckM() {
   slab(1.98, 1.62, 0.38, C.rust, 0.016, 0.02, 0.45); slab(1.85, 1.5, 0.22, C.rust, 0.016, 0.02, -0.5);
   for (const x of [-0.66, -0.33, 0, 0.33, 0.66]) slab(1.28, 0.16, 0.05, C.pipe, 0.08, 0.05, x);
   slab(0.78, 0.7, 1.62, C.pipe, 0.08, 0.05);
-  bp(1.5, 0.1, 0.18, C.pipe, 0, 2.03, 0.02); for (const x of [-0.55, -0.18, 0.18, 0.55]) bp(0.24, 0.14, 0.06, C.head, x, 2.06, 0.12);
+  bp(1.5, 0.1, 0.18, C.pipe, 0, 2.03, 0.02); roofLamps([-0.55, -0.18, 0.18, 0.55], 2.09, 0.14);
   bp(1.5, 0.08, 0.08, C.pipe, 0, 1.07, 2.3); bp(1.7, 0.09, 0.09, C.pipe, 0, 0.6, 2.32);
   const bed = new THREE.Group(); bed.position.set(0, roofY(-1.5) + 0.03, -1.5); bed.rotation.x = -Math.atan2(PEAK[1] - TAIL[1], PEAK[0] - TAIL[0]); cur.add(bed);
   at(bed, cyl(0.4, 0.4, 0.22, 12, C.tire), 0.35, 0.11, -0.05); at(bed, cyl(0.2, 0.2, 0.24, 6, C.rim), 0.35, 0.12, -0.05);
@@ -237,6 +237,14 @@ const CARS = { jeep: { n: 'Jip', build: jeepM }, pickup: { n: 'Pikap', build: pi
 let CK = 'jeep';
 try { const s = localStorage.getItem('zombie-car'); if (CARS[s]) CK = s; } catch (_) { /* abaikan */ }
 let CM = null;
+// lampu atap: 4 lampu bulat yang jelas bentuknya
+const LENS = new THREE.MeshBasicMaterial({ color: '#6f6d66' });
+function roofLamps(xs, y, z) { // rumah lampu gelap + lensa bulat (menyala di malam hari)
+  for (const x of xs) {
+    const h = cyl(0.12, 0.12, 0.14, 12, C.trim); h.rotation.x = Math.PI / 2; h.position.set(x, y, z); cur.add(h);
+    const l = cyl(0.09, 0.09, 0.02, 12, LENS); l.rotation.x = Math.PI / 2; l.position.set(x, y, z + 0.075); cur.add(l);
+  }
+}
 function buildCar(key) {
   CK = key;
   body.remove(cur); cur.traverse(o => { if (o.geometry && o.geometry !== undefined) o.geometry.dispose(); });

@@ -10,7 +10,7 @@ const PROF = {
 };
 const SFX = (() => {
   let hordeN = 0;
-  let ac = null, master = null, noiseBuf = null, on = true, vol = 0.7;
+  let ac = null, master = null, noiseBuf = null, on = true, vol = 0.7, verb = null, verbIn = null, grit = null;
   let gear = 1, lastGas = false, horde = null;
   let eng = null, rumble = null, skid = null, saw = null, wind = null, rain = null, siren = null;
   const last = {}; // pembatas supaya suara yang sama tidak menumpuk
@@ -32,6 +32,12 @@ const SFX = (() => {
     master = gainN(on ? vol : 0);
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
     master.connect(comp); comp.connect(ac.destination);
+    // ruang terbuka: gema pendek dari impuls buatan (dentuman terdengar 'di luar', bukan di kotak)
+    verb = ac.createConvolver(); { const n = ac.sampleRate * 1.6, ir = ac.createBuffer(2, n, ac.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) { const t = i / n; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 3.2) * (t < 0.01 ? t * 100 : 1); } } verb.buffer = ir; }
+    verbIn = gainN(0.32); const vlp = filt('lowpass', 2800, 0.5); verbIn.connect(verb); verb.connect(vlp); vlp.connect(master);
+    // distorsi halus untuk logam penyok & tulang patah
+    grit = ac.createWaveShaper(); { const c = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; c[i] = Math.tanh(x * 3.2) * 0.8; } grit.curve = c; } grit.connect(master); grit.connect(verbIn);
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // mesin: dua osilator kasar + filter lowpass
@@ -74,12 +80,50 @@ const SFX = (() => {
   function groanV(g, durO, pitch = 1) { // erangan zombie: nada rendah melalui filter formant
     if (!ac || !on) return;
     const t = ac.currentTime, dur = durO || rr(0.6, 1.1), o = ac.createOscillator(), b = filt('bandpass', rr(450, 750), 6), b2 = filt('bandpass', rr(1000, 1400), 8), gn = gainN(0);
-    o.type = 'sawtooth'; const f = rr(70, 120) * pitch;
+    o.type = 'sawtooth'; const f = rr(55, 90) * pitch;
     o.frequency.setValueAtTime(f * 1.15, t); o.frequency.linearRampToValueAtTime(f * 0.8, t + dur);
     gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(g, t + dur * 0.3); gn.gain.linearRampToValueAtTime(0, t + dur);
-    o.connect(b); o.connect(b2); b.connect(gn); b2.connect(gn); gn.connect(master); o.start(t); o.stop(t + dur + 0.05);
+    const j = ac.createOscillator(), jd = gainN(rr(4, 9)); j.frequency.value = rr(9, 17); j.connect(jd); jd.connect(o.frequency); j.start(t); j.stop(t + dur + 0.05); // serak tak stabil
+    o.connect(b); o.connect(b2); b.connect(gn); b2.connect(gn); out(gn, 0.5, true); o.start(t); o.stop(t + dur + 0.05);
+    nz(dur, 'bandpass', rr(900, 1300), g * 0.35, 1.2, 500, 0, 0.4, false, dur * 0.3);   // napas busuk
   }
 
+
+  // ---------- blok bangunan suara benturan yang 'nyata' (tanpa nada meluncur ala kartun) ----------
+  const out = (gn, wet = 0.5, dirty = false) => { gn.connect(dirty ? grit : master); if (!dirty && wet > 0) { const w = gainN(wet); gn.connect(w); w.connect(verbIn); } };
+  // derau tersaring dengan amplop serang cepat & luruh eksponensial
+  function nz(dur, type, f, g, q = 1, f1 = 0, delay = 0, wet = 0.5, dirty = false, atk = 0.003) {
+    if (!ac || !on) return;
+    const t = ac.currentTime + delay, s = noiseSrc(), b = filt(type, f, q), gn = gainN(0);
+    if (f1) b.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(g, t + atk); gn.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    s.connect(b); b.connect(gn); out(gn, wet, dirty); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+  }
+  // resonansi benda (kayu/logam/tulang): mode tak harmonis yang dipukul derau
+  function modal(fs, dur, g, q = 18, delay = 0, wet = 0.4) { for (const [f, k] of fs) nz(dur * k, 'bandpass', f * rr(0.96, 1.04), g * k, q, 0, delay, wet, false, 0.001); }
+  // butiran: derak, retakan, puing berjatuhan
+  function grains(n, span, f0, f1, g, delay = 0, q = 3, wet = 0.4) { for (let i = 0; i < n; i++) nz(rr(0.012, 0.04), 'bandpass', rr(f0, f1), g * rr(0.4, 1), q, 0, delay + Math.pow(Math.random(), 1.6) * span, wet); }
+  // dentum berat di bawah 120 Hz (badan, tanah, beton)
+  function thump(g, f = 110, dur = 0.35, delay = 0) { nz(dur, 'lowpass', f, g, 0.8, f * 0.5, delay, 0.25); }
+  // cipratan basah: derau bergetar cepat
+  function squelch(g, delay = 0, dur = 0.22) {
+    if (!ac || !on) return;
+    const t = ac.currentTime + delay, s = noiseSrc(), b = filt('bandpass', rr(700, 1100), 2.2), gn = gainN(0), am = ac.createOscillator(), ad = gainN(g * 0.6);
+    b.frequency.setValueAtTime(rr(1300, 1800), t); b.frequency.exponentialRampToValueAtTime(rr(380, 520), t + dur);
+    am.frequency.value = rr(28, 45); am.connect(ad); ad.connect(gn.gain);
+    gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(g, t + 0.006); gn.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    s.connect(b); b.connect(gn); out(gn, 0.3); s.start(t, Math.random()); s.stop(t + dur + 0.05); am.start(t); am.stop(t + dur + 0.05);
+  }
+  // erangan/gurgle basah: suara serak lewat formant + derau napas
+  function gurgle(g, dur, pitch = 1, delay = 0) {
+    if (!ac || !on) return;
+    const t = ac.currentTime + delay, o = ac.createOscillator(), b = filt('bandpass', rr(380, 560) * pitch, 5), gn = gainN(0), j = ac.createOscillator(), jd = gainN(rr(8, 16));
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(rr(55, 80) * pitch, t); o.frequency.linearRampToValueAtTime(rr(38, 52) * pitch, t + dur);
+    j.frequency.value = rr(14, 24); j.connect(jd); jd.connect(o.frequency);
+    gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(g, t + 0.03); gn.gain.linearRampToValueAtTime(0, t + dur);
+    o.connect(b); b.connect(gn); out(gn, 0.45, true); o.start(t); j.start(t); o.stop(t + dur + 0.05); j.stop(t + dur + 0.05);
+    nz(dur * 0.9, 'bandpass', 1500, g * 0.5, 1.5, 700, delay, 0.3);
+  }
   return {
     get on() { return on; }, get vol() { return vol; },
     setOn(v) { on = v; save(); if (master) set(master.gain, on ? vol : 0); },
@@ -113,22 +157,25 @@ const SFX = (() => {
       set(horde.g.gain, over ? 0 : Math.min(0.16, hordeN * 0.012), 0.4);
       set(siren.g.gain, 0, 0.06);
     },
-    kill(sp, sharp) {
-      if (!gate('kill', 0.04)) return;
-      tone(rr(130, 170), 45, 0.2, 'sine', 0.55);                 // dentuman tubuh
-      if (Math.random() < 0.6) groanV(0.12, rr(0.2, 0.35), rr(1.4, 1.9));  // jeritan pendek zombie
-      burst(0.18, 'bandpass', rr(500, 800), 0.45, 1.5, 250);      // cipratan
-      if (sharp) { burst(0.16, 'highpass', 3200, 0.25, 0.7); tone(1300, 700, 0.14, 'square', 0.06); }
-      if (sp > 15) burst(0.12, 'lowpass', 300, 0.35);
+    kill(sp, sharp) { // tubuh tertabrak hancur: dentum daging + tulang patah + cipratan + gurgle sekarat
+      if (!gate('kill', 0.05)) return; const k = Math.min(1, 0.55 + sp / 30);
+      thump(0.9 * k, rr(95, 130), 0.3); nz(0.09, 'bandpass', rr(280, 420), 0.7 * k, 1.4, 0, 0, 0.3);
+      grains(rr(3, 6) | 0, 0.05, 1800, 4200, 0.45 * k, 0.005, 6, 0.2);   // tulang retak
+      squelch(0.5 * k, 0.02); if (Math.random() < 0.5) squelch(0.25 * k, rr(0.12, 0.2), 0.16); grains(5, 0.5, 600, 1400, 0.12, 0.15, 2.5, 0.2);   // tetesan
+      if (Math.random() < 0.55) gurgle(0.09, rr(0.35, 0.6), rr(0.9, 1.2), 0.06);
+      if (sharp) { nz(0.18, 'bandpass', rr(2600, 3600), 0.3, 4, 1800, 0, 0.2, true); grains(4, 0.08, 3000, 6000, 0.25, 0.01, 8); }
+      if (sp > 15) nz(0.5, 'lowpass', 220, 0.35, 0.7, 70, 0.03, 0.5);
     },
-    combo(n) { tone(520 + Math.min(n, 12) * 70, 900 + Math.min(n, 12) * 90, 0.12, 'square', 0.09); tone(1040 + n * 60, 1300 + n * 80, 0.1, 'triangle', 0.06, 0.07); },
-    crate() { burst(0.08, 'bandpass', 1500, 0.6, 2); burst(0.25, 'bandpass', 500, 0.4, 1.2, 200, 0.02); tone(240, 110, 0.15, 'triangle', 0.25); },
+    combo(n) { const k = Math.min(n, 12); thump(0.25 + k * 0.02, 60, 0.35); nz(0.35, 'bandpass', 180 + k * 10, 0.12, 4, 90, 0, 0.6); },
+    crate() { thump(0.5, 140, 0.2); modal([[rr(300, 360), 1], [rr(700, 800), 0.5]], 0.2, 0.4, 10); grains(14, 0.35, 800, 3200, 0.25, 0.01, 3); },
     pick(type) {
       const notes = type === 'repair' ? [392, 523, 659] : [523, 659, 784, 1047];
       notes.forEach((f, i) => tone(f, f * 1.01, 0.16, 'triangle', 0.16, i * 0.07));
       if (type !== 'repair') { burst(0.25, 'highpass', 2500, 0.12, 0.7, 0, 0.25); tone(180, 120, 0.15, 'square', 0.1, 0.26); } // klang dipasang
     },
-    claw() { if (!gate('claw', 0.22)) return; burst(0.07, 'bandpass', rr(2000, 3200), 0.2, 4); tone(rr(260, 340), 200, 0.07, 'square', 0.04); },
+    claw() { if (!gate('claw', 0.22)) return; // cakar menggores logam/kaca
+      nz(rr(0.12, 0.22), 'bandpass', rr(2400, 3400), 0.18, 7, rr(1500, 2000), 0, 0.3, true); nz(0.05, 'lowpass', 400, 0.2, 1, 0, 0, 0.2);
+      if (Math.random() < 0.35) gurgle(0.07, 0.3, 1.1); },
     hordeSet(n) { hordeN = n; },
     snarl(dist) { if (!gate('snarl', 0.3)) return; const k = 0.22 * Math.max(0.3, 1 - dist / 20); const t0 = ac && ac.currentTime;
       if (!ac || !on) return; const o = ac.createOscillator(), b = filt('bandpass', 900, 3), gn = gainN(0); o.type = 'sawtooth';
@@ -143,10 +190,24 @@ const SFX = (() => {
     horn() { if (!gate('horn', 0.35)) return; const P = PROF[CK]; P.horn.forEach(f => { tone(f, f, 0.42, 'square', 0.07); tone(f * 1.005, f, 0.42, 'sawtooth', 0.04); }); },
     groan(dist) { if (!gate('groan', 0.55)) return; groanV(0.13 * Math.max(0.15, 1 - dist / 26)); },
     boom() { burst(1.4, 'lowpass', 900, 0.9, 0.7, 80); tone(90, 28, 1.2, 'sine', 0.7); burst(0.3, 'highpass', 1500, 0.3, 0.5, 0, 0.05); },
-    land(imp) { if (!gate('land', 0.15)) return; const k = Math.min(1, imp / 10); burst(0.22, 'lowpass', 260, 0.5 * k + 0.1); tone(95, 40, 0.2, 'sine', 0.4 * k + 0.1); },
-    crash(v) { if (!gate('crash', 0.2)) return; const k = Math.min(1, v / 14); tone(140, 55, 0.18, 'square', 0.2 * k); burst(0.22, 'bandpass', 900, 0.45 * k, 1); },
-    knock(m) { if (!gate('knock', 0.06)) return; burst(0.07, 'bandpass', m > 2 ? 350 : rr(600, 1100), Math.min(0.4, 0.12 + m * 0.12), 2); if (m > 2) tone(110, 60, 0.2, 'square', 0.12); },
-    tree() { burst(0.09, 'highpass', 2200, 0.35, 0.8); tone(150, 70, 0.6, 'sawtooth', 0.06, 0.05); },
+    land(imp) { if (!gate('land', 0.15)) return; const k = Math.min(1, imp / 10); thump(0.6 * k + 0.15, 85, 0.35);
+      nz(0.2, 'bandpass', 600, 0.25 * k, 1, 200, 0.01, 0.3, true); grains(6, 0.3, 1200, 3500, 0.15 * k, 0.05, 5); nz(0.5, 'lowpass', 900, 0.15 * k, 0.6, 200, 0.02, 0.3); },
+    crash(v) { if (!gate('crash', 0.2)) return; const k = Math.min(1, v / 14); // logam penyok: mode tak harmonis + derak kotor
+      thump(0.7 * k + 0.1, 100, 0.3); nz(0.25, 'bandpass', rr(700, 1100), 0.5 * k, 1.2, 300, 0, 0.3, true);
+      modal([[rr(330, 420), 1], [rr(910, 1050), 0.6], [rr(1750, 2050), 0.4], [rr(2900, 3300), 0.25]], 0.55, 0.22 * k, 30, 0.005, 0.5);
+      grains(8, 0.35, 1500, 5000, 0.25 * k, 0.03, 5); },
+    building(v) { if (!gate('bld', 0.2)) return; const k = Math.min(1, v / 14); // beton/bata: dentum berat, retakan, puing
+      thump(1.0 * k + 0.2, 80, 0.55); nz(0.5, 'lowpass', 700, 0.5 * k, 0.7, 120, 0.01, 0.6);
+      nz(0.06, 'highpass', 2000, 0.45 * k, 0.7, 0, 0, 0.5, true); grains(24, 0.9, 400, 2600, 0.3 * k, 0.04, 2.5, 0.5);
+      nz(1.4, 'bandpass', 900, 0.08, 0.8, 400, 0.2, 0.7); },
+    knock(m) { if (!gate('knock', 0.06)) return; // barang tertabrak / kayu dibongkar: ketukan kayu berongga
+      const k = Math.min(0.55, 0.15 + m * 0.12); thump(k, m > 2 ? 90 : 150, 0.2);
+      modal(m > 2 ? [[rr(110, 140), 1], [rr(260, 320), 0.6], [rr(600, 700), 0.3]] : [[rr(240, 300), 1], [rr(560, 680), 0.6], [rr(1200, 1400), 0.3]], 0.25, k, 12);
+      grains(3, 0.12, 800, 2500, k * 0.4, 0.02); },
+    tree() { // batang patah: ledak serat kayu + derak panjang + gemerisik daun
+      thump(0.6, 140, 0.25); modal([[190, 1], [430, 0.6], [870, 0.35]], 0.35, 0.5, 14);
+      nz(0.07, 'highpass', 1800, 0.55, 0.7, 0, 0, 0.4); grains(26, 0.9, 900, 3800, 0.32, 0.02, 4, 0.5);    // serat terkoyak
+      nz(1.1, 'bandpass', 520, 0.12, 6, 260, 0.15, 0.5); nz(1.2, 'highpass', 4200, 0.14, 0.4, 2500, 0.1, 0.5); },
     // semburan api: whoosh menyapu + gemuruh rendah + derak
     fire() { burst(1.1, 'bandpass', 300, 0.7, 0.8, 2400); burst(1.8, 'lowpass', 500, 0.55, 0.6, 120, 0.05); tone(70, 38, 1.2, 'sawtooth', 0.18);
       for (let i = 0; i < 18; i++) burst(0.03, 'highpass', rr(2500, 5000), rr(0.08, 0.2), 1, 0, 0.2 + Math.random() * 2.2); },
@@ -158,23 +219,29 @@ const SFX = (() => {
       burst(0.06, 'highpass', 1800, 0.35 * k, 0.7); burst(0.14, 'lowpass', 700, 0.3 * k, 1, 200); tone(rr(150, 190), 60, 0.08, 'square', 0.08 * k); },
     alarm() { for (let i = 0; i < 3; i++) { tone(660, 660, 0.18, 'square', 0.06, i * 0.42); tone(880, 880, 0.18, 'square', 0.06, i * 0.42 + 0.2); } },
     deliver() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.22, 'triangle', 0.14, i * 0.09)); burst(0.4, 'highpass', 4000, 0.08, 0.5, 0, 0.45); },
-    wood() { burst(0.09, 'bandpass', 420, 0.5, 2); tone(180, 90, 0.12, 'triangle', 0.25); [0, 1].forEach(i => tone(880 + i * 220, 880 + i * 220, 0.08, 'triangle', 0.08, 0.1 + i * 0.07)); },
+    wood() { // kayu dimuat ke bak: tumpukan balok saling beradu
+      for (let i = 0; i < 3; i++) { const d = i * rr(0.08, 0.14); thump(0.35, 130, 0.18, d); modal([[rr(220, 280), 1], [rr(520, 620), 0.5], [rr(1150, 1350), 0.25]], 0.22, 0.32, 12, d); }
+      grains(5, 0.4, 1000, 3000, 0.12, 0.05); },
     build() { for (let i = 0; i < 6; i++) { burst(0.05, 'bandpass', rr(500, 900), 0.4, 3, 0, i * 0.2); tone(rr(140, 200), 80, 0.08, 'square', 0.1, i * 0.2); } burst(0.8, 'lowpass', 400, 0.3, 0.7, 100, 1.2); },
     // bangunan runtuh: gemuruh berat + retakan beton + hujan puing
-    collapse() { tone(70, 30, 1.4, 'sine', 0.7); burst(1.8, 'lowpass', 600, 0.8, 0.6, 70); burst(0.2, 'highpass', 2200, 0.35, 0.7);
-      for (let i = 0; i < 16; i++) burst(0.05, 'bandpass', rr(500, 2500), rr(0.1, 0.25), 2, 0, 0.1 + Math.random() * 1.4); },
+    collapse() { thump(1.2, 60, 1.4); nz(2.2, 'lowpass', 600, 0.7, 0.6, 60, 0, 0.8); nz(0.12, 'highpass', 1800, 0.5, 0.7, 0, 0, 0.5, true);
+      modal([[rr(90, 120), 1], [rr(230, 280), 0.5]], 1.2, 0.3, 8, 0.05); grains(50, 2.0, 300, 3000, 0.3, 0.1, 2.5, 0.6); for (let i = 0; i < 4; i++) thump(0.4, 90, 0.4, 0.3 + i * rr(0.2, 0.45)); },
     boost() { burst(0.7, 'bandpass', 900, 0.45, 0.9, 2600); tone(90, 220, 0.6, 'sawtooth', 0.12); burst(0.15, 'lowpass', 300, 0.4, 1); },
     whoop(on) { tone(on ? 500 : 1300, on ? 1300 : 450, 0.35, 'square', 0.06); },
     ready() { tone(880, 880, 0.12, 'triangle', 0.14); tone(1320, 1320, 0.2, 'triangle', 0.12, 0.08); burst(0.25, 'bandpass', 1200, 0.1, 1, 3000, 0.02); },
     // zombie tertabrak tapi belum mati: dentum daging + erang
-    zhit(type) { if (!gate('zhit', 0.07)) return; const big = type === 2;
-      burst(0.12, 'lowpass', big ? 380 : 650, 0.55, 1.2); tone(big ? 95 : 140, big ? 45 : 70, 0.16, 'square', 0.16); burst(0.05, 'bandpass', 2000, 0.18, 3);
-      if (Math.random() < 0.6) groanV(big ? 0.16 : 0.1, 0.35, big ? 0.7 : 1.2); },
+    zhit(type) { if (!gate('zhit', 0.07)) return; const big = type === 2; // tertabrak belum mati: dentum daging + rintihan serak
+      thump(big ? 0.8 : 0.6, big ? 85 : 120, 0.26); nz(0.08, 'bandpass', big ? 260 : 380, 0.5, 1.5, 0, 0, 0.3); squelch(0.22, 0.01, 0.12);
+      if (Math.random() < 0.4) grains(2, 0.03, 1800, 3500, 0.3, 0.01, 6);
+      if (Math.random() < 0.7) gurgle(big ? 0.13 : 0.09, rr(0.3, 0.5), big ? 0.7 : 1.05, 0.05); },
     rise(type, dist) { if (!gate('rise', 0.35) || dist > 28) return; groanV(0.12 * Math.max(0.2, 1 - dist / 28), type === 2 ? 0.9 : 0.5, type === 2 ? 0.6 : 1); },
-    thud() { if (!gate('thud', 0.15)) return; burst(0.3, 'lowpass', 200, 0.5); tone(70, 35, 0.3, 'sine', 0.35); },
+    thud(v) { if (!gate('thud', 0.15)) return; thump(0.85, 90, 0.5); nz(0.6, 'lowpass', 400, 0.3, 0.6, 90, 0.02, 0.6); grains(10, 0.5, 300, 1500, 0.15, 0.05, 2); },
+    treeFall() { if (!gate('tfall', 0.2)) return; thump(1, 75, 0.7); nz(0.9, 'lowpass', 500, 0.45, 0.6, 90, 0.01, 0.7); modal([[150, 1], [340, 0.5]], 0.5, 0.3, 10, 0.01);
+      grains(18, 0.7, 500, 2800, 0.18, 0.04, 3); nz(1.2, 'highpass', 3800, 0.16, 0.4, 2200, 0.02, 0.5); },
   };
 })();
 
+window.__SFX = SFX;
 // pengaturan suara di panel ⚙
 {
   const cb = document.getElementById('snd'), vr = document.getElementById('vol'), vo = document.getElementById('volval');

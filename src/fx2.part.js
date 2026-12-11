@@ -51,7 +51,7 @@ headL.castShadow = true; headL.shadow.mapSize.set(1024, 1024); headL.shadow.bias
 const headT = new THREE.Object3D(); car.add(headL, headT); headT.position.set(0, -1.2, 14); headL.target = headT;
 const tailL = new THREE.PointLight('#ff2a1a', 0, 7, 2); car.add(tailL);
 // lampu sorot tambahan di atap: lebar, menerangi sekeliling depan mobil
-const roofL = new THREE.SpotLight('#fff0d4', 0, 40, 1.25, 1.0, 0.8); const roofT = new THREE.Object3D(); car.add(roofL, roofT); roofL.target = roofT;
+const roofL = new THREE.SpotLight('#fff0d4', 0, 44, 0.62, 0.9, 0.8); const roofT = new THREE.Object3D(); car.add(roofL, roofT); roofL.target = roofT;
 // kilat ledakan bom
 const flashL = new THREE.PointLight('#ffc070', 0, 40, 1.1); scene.add(flashL);
 const fireL = new THREE.PointLight('#ff7a2a', 0, 40, 0.9); scene.add(fireL);
@@ -59,8 +59,9 @@ const sirenL = new THREE.PointLight('#ff2a2a', 0, 16, 1.4); car.add(sirenL); sir
 // cahaya pendar di lampu depan & belakang (malam): sprite lembut
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); const t = new THREE.CanvasTexture(c); return t; })();
 const glowMat = new THREE.SpriteMaterial({ map: glowTex, color: '#fff2c8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+const LAMP_ON = new THREE.Color('#ffe7b0');
 const tailGlowMat = glowMat.clone(); tailGlowMat.color.set('#ff3a2a');
-const glows = [0, 1, 2, 3].map(i => { const s = new THREE.Sprite(i < 2 ? glowMat : tailGlowMat); s.scale.setScalar(i < 2 ? 1.6 : 1.0); car.add(s); return s; });
+const glows = [0, 1, 2, 3].map(i => { const s = new THREE.Sprite(i < 2 ? glowMat : tailGlowMat); s.scale.setScalar(i < 2 ? 0.6 : 0.5); car.add(s); return s; });
 // berkas sorot lampu depan (kerucut tembus pandang)
 const lbGeo = new THREE.ConeGeometry(2.6, 12, 18, 6, true).translate(0, -6, 0).rotateX(-Math.PI / 2);
 { const p = lbGeo.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const f = Math.max(0, 1 - Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) / 12.3) ** 1.3; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = f; } lbGeo.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
@@ -70,7 +71,7 @@ const beams = [-0.6, 0.6].map(x => { const m = new THREE.Mesh(lbGeo, beamMat); m
 function placeLights() {
   headL.position.set(0, 1.15, CM.f - 0.1); headT.position.set(0, -1.5, CM.f + 13); tailL.position.set(0, 1.0, CM.r - 0.4);
   beams.forEach(b => { b.position.y = 1.0; b.position.z = CM.f + 0.05; });
-  roofL.position.set(0, (CM.roof || 2.1) + 0.1, 0.4); roofT.position.set(0, -2, 9);
+  roofL.position.set(0, (CM.roof || 2.1) + 0.15, CM.win.z + CM.win.l * 0.5); roofT.position.set(0, -2.5, 18); // diarahkan jauh ke depan, kap mesin tidak silau
 }
 placeLights();
 
@@ -97,12 +98,12 @@ function updateLight(dt) {
   if (scene.fog) scene.fog.color.set(T.fog || T.bg).lerp(NIGHT.fog, n);
   // lampu mobil menyala otomatis saat gelap
   const on = ss(0.2, 0.55, n), dead = typeof G !== 'undefined' && G.over;
-  headL.intensity = dead ? 0 : on * 75; tailL.intensity = dead ? 0 : on * 6; roofL.intensity = dead ? 0 : on * 38;
+  headL.intensity = dead ? 0 : on * 75; tailL.intensity = dead ? 0 : on * 6; roofL.intensity = dead || CM.police ? 0 : on * 32; LENS.color.set('#6f6d66').lerp(LAMP_ON, on);
   beamMat.opacity = dead ? 0 : on * 0.16;
   const sh = on > 0.08; if (headL.castShadow !== sh) headL.castShadow = sh;
   // jendela rumah menyala di malam hari
   scene.environmentIntensity = 0.55 * (1 - n * 0.75);
-  glowMat.opacity = dead ? 0 : on * 0.9; glows.forEach((m, i) => { m.position.set(i < 2 ? (i ? 0.62 : -0.62) : (i === 2 ? 0.75 : -0.75), i < 2 ? 1.02 : 1.02, i < 2 ? CM.f + 0.08 : CM.r - 0.06); m.material = i < 2 ? glowMat : tailGlowMat; }); tailGlowMat.opacity = dead ? 0 : on * 0.75;
+  glowMat.opacity = dead ? 0 : on * 0.5; glows.forEach((m, i) => { m.position.set(i < 2 ? (i ? 0.62 : -0.62) : (i === 2 ? 0.75 : -0.75), i < 2 ? 1.02 : 1.02, i < 2 ? CM.f + 0.08 : CM.r - 0.06); m.material = i < 2 ? glowMat : tailGlowMat; }); tailGlowMat.opacity = dead ? 0 : on * 0.5;
   if (MAT.glass) MAT.glass.emissive.set('#ffc860').multiplyScalar(on * 0.85);
   document.body.style.setProperty('--night', n.toFixed(3));
 }
