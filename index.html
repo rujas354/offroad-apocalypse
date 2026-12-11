@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Offroad Zombie</title>
+<meta name="claude:search" content="Game aksi mengemudi bergaya pixel art isometrik bertema kiamat zombie. Pemain menyetir truk baja bersudut yang dimodifikasi untuk bertahan hidup: teralis kaca, pelat baja, rak atap berisi ban serep dan jeriken. Zombie dibasmi cukup dengan ditabrak; senjata tajam seperti taji depan, gergaji putar, pisau samping, bilah roda dan pelat baja didapat dari peti suplai yang dihancurkan atau tergeletak di reruntuhan. Map luas dengan suasana kiamat, salju, gurun, hujan dan senja, peta mini, combo, dan nyawa mobil.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: seru, cerah, minim gangguan: layar milik permainan
+IDEA: dasbor reli kecil yang tertempel di sudut jendela
+PICTURE: scene game itu sendiri, memenuhi layar
+COLOUR and TYPE: hijau rumput, kayu cokelat, kuning emas untuk angka; Pixelify Sans
+LAYOUT: speedometer kiri atas, gir kanan atas, joystick kiri bawah, drift kanan bawah
+*/
+:root{color-scheme:light;--wood:#4a2f1e;--wood2:#6b4429;--cream:#f7f2e6;--ink:#2a1a10;--acc:#e2672e;--gold:#f3d36b;
+  --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#5f9440}
+body{font:16px/1.4 "Pixelify Sans",system-ui,sans-serif;color:var(--cream);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none}
+.panel{position:fixed;background:var(--wood);border:3px solid var(--ink);box-shadow:inset 0 0 0 2px var(--wood2),0 4px 0 rgba(0,0,0,.25)}
+.dash{top:calc(12px + var(--st));left:calc(12px + var(--sl));padding:6px 12px 8px}
+.dash .name{font-size:13px;opacity:.75}
+.dash .big{font-size:36px;line-height:1;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}
+.dash .u{font-size:13px;opacity:.8}
+.dash .best{font-size:12px;opacity:.85;white-space:nowrap}
+#gear,#fs{position:fixed;top:calc(12px + var(--st));right:calc(12px + var(--sr));width:44px;height:44px;padding:0;font-size:22px;z-index:4}
+#fs{right:calc(64px + var(--sr))}
+.toast{position:fixed;top:calc(64px + var(--st));right:calc(12px + var(--sr));max-width:min(300px,calc(100vw - 24px));background:var(--ink);color:var(--cream);border:2px solid var(--gold);padding:8px 12px;font-size:14px;z-index:6}
+.pop{position:fixed;left:50%;top:20%;transform:translateX(-50%);font-size:28px;font-weight:700;color:var(--cream);background:var(--acc);border:3px solid var(--ink);padding:2px 14px;box-shadow:0 4px 0 rgba(0,0,0,.25);white-space:nowrap;pointer-events:none}
+#drift{top:29%;background:var(--gold);color:var(--ink);font-size:22px}
+#settings{top:calc(64px + var(--st));right:calc(12px + var(--sr));width:min(290px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px;z-index:4}
+#settings[hidden]{display:none}
+#settings h2{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:center}
+#settings .lab{font-size:13px;opacity:.8;margin-bottom:-4px}
+.row{display:flex;gap:6px;align-items:center}
+.row>*{flex:1}
+.keys{font-size:13px;line-height:1.5;opacity:.9;border-top:2px solid var(--wood2);padding-top:8px}
+.keys b{color:var(--gold);font-weight:500}
+button{font:inherit;font-size:15px;min-height:44px;min-width:44px;padding:0 10px;background:#8a5a32;color:var(--cream);border:2px solid var(--ink);box-shadow:inset 0 -3px 0 rgba(0,0,0,.25);cursor:pointer;touch-action:none}
+button:hover{background:#9c6a3d}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button[aria-pressed=true]{background:var(--gold);color:var(--ink)}
+#closeset{flex:0 0 44px}
+input[type=range]{accent-color:var(--gold);height:32px}
+input:disabled{opacity:.4}
+output{flex:0 0 40px;text-align:right;font-size:14px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.check input{width:22px;height:22px;accent-color:var(--gold);flex:none}
+/* kontrol sentuh */
+#joy{position:fixed;left:0;top:0;bottom:0;width:55%;display:none;touch-action:none}
+#jbase{position:fixed;left:0;top:0;width:110px;height:110px;border-radius:50%;border:3px solid rgba(42,26,16,.7);background:rgba(247,242,230,.22);pointer-events:none}
+#jknob{position:absolute;left:31px;top:31px;width:42px;height:42px;border-radius:50%;background:var(--gold);border:3px solid var(--ink)}
+.jhint{position:fixed;left:calc(24px + var(--sl));bottom:calc(20px + var(--sb));font-size:13px;opacity:.85;pointer-events:none;text-shadow:0 1px 0 #2a1a10}
+.tbtn{position:fixed;display:none;flex-direction:column;gap:10px;right:calc(18px + var(--sr));bottom:calc(18px + var(--sb))}
+.tbtn button{width:78px;height:78px;border-radius:50%;font-size:17px;opacity:.93}
+.tbtn button[data-k=brake],.tbtn button[data-k=horn]{width:58px;height:58px;font-size:13px;align-self:flex-end;padding:0}
+#rotate{position:fixed;inset:0;z-index:9;background:#2a1a10;display:none;place-items:center;text-align:center;padding:24px}
+#rotate .ph{width:54px;height:90px;border:4px solid var(--gold);border-radius:8px;margin:0 auto 18px;animation:turn 1.8s ease-in-out infinite}
+@keyframes turn{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+#rotate p{margin:0 0 16px;font-size:20px}
+.dash .top{display:flex;align-items:baseline;gap:14px}
+.dash .kc{color:#f2ede2}.dash .skull{font-size:20px}
+.hp{position:relative;height:14px;margin:6px 0 5px;background:#2a1a10;border:2px solid #1a100a;width:170px}
+#hpbar{height:100%;width:100%;background:#7bc043;transition:width .15s}
+#hptx{position:absolute;right:4px;top:-3px;font-size:12px;color:#fff;text-shadow:0 1px 0 #000}
+.slots{display:flex;gap:4px;margin-bottom:3px}
+.slot{width:28px;height:28px;border:2px solid #1a100a;background:#2a1a10;display:grid;place-items:center;opacity:.35;filter:grayscale(1)}
+.slot.on{opacity:1;filter:none;border-color:var(--gold)}
+.slot canvas{width:20px;height:20px;image-rendering:pixelated}
+#killpop{top:38%;background:#7c1a12;font-size:20px}
+#killpop.big{font-size:30px;background:var(--acc)}
+#grab{top:auto;bottom:calc(120px + var(--sb));font-size:16px;background:#7c1a12;white-space:normal;max-width:min(420px,80vw);text-align:center}
+#over{left:50%;top:50%;transform:translate(-50%,-50%);padding:18px 26px;text-align:center;z-index:8;min-width:240px}
+#over h2{margin:0 0 8px;font-size:30px;color:var(--gold)}
+#over p{margin:0 0 14px;font-size:18px}
+#over b{color:var(--gold)}
+body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px rgba(200,20,10,.45);z-index:3}
+#mini{position:fixed;top:calc(176px + var(--st));left:calc(12px + var(--sl));width:150px;height:150px;border-radius:50%;border:3px solid var(--ink);box-shadow:0 0 0 2px var(--wood2),0 4px 0 rgba(0,0,0,.25);pointer-events:none}
+.wrap{flex-wrap:wrap}.wrap>*{flex:1 0 30%}
+@media (max-height:480px){#mini{width:96px;height:96px;top:calc(170px + var(--st))}}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font-size:22px;background:#8d8a6a;z-index:10}
+@media (pointer:coarse){
+  #joy{display:block}.tbtn{display:flex}
+  .keys{display:none}
+}
+@media (pointer:fine){.jhint{display:none}}
+@media (pointer:coarse) and (orientation:portrait){ body:not(.portrait-ok) #rotate{display:grid} }
+@media (prefers-reduced-motion:reduce){#rotate .ph{animation:none}}
+</style>
+</head>
+<body>
+<div id="loading">Zombie sedang bangun…</div>
+<canvas id="game"></canvas>
+<canvas id="mini" role="img" aria-label="Peta mini: lintasan dan posisi mobil"></canvas>
+
+<div class="panel dash">
+  <div class="name">Offroad Zombie</div>
+  <div class="top"><span><span class="big" id="spd">0</span> <span class="u">km/j</span></span><span class="kc" title="Zombie dibasmi"><span class="skull" aria-hidden="true">☠</span> <span class="big" id="kills">0</span></span></div>
+  <div class="hp" role="meter" aria-label="Nyawa mobil" aria-valuemin="0" aria-valuemax="100"><div id="hpbar"></div><span id="hptx">100</span></div>
+  <div class="slots" id="slots" aria-label="Senjata terpasang"></div>
+  <div class="best">Rekor <span id="bestk">0</span> zombie</div>
+</div>
+<div class="pop" id="air" hidden></div>
+<div class="pop" id="drift" hidden>DRIFT!</div>
+<div class="pop" id="killpop" hidden></div>
+<div class="pop" id="grab" hidden>Zombie mencengkeram! Ngebut atau drift untuk melempar</div>
+<div id="over" class="panel" role="dialog" aria-modal="true" aria-labelledby="overh" hidden>
+  <h2 id="overh">Mobil hancur!</h2>
+  <p>Zombie dibasmi: <b id="overk">0</b><br>Rekor: <b id="overb">0</b></p>
+  <button id="again">Main lagi</button>
+</div>
+
+<button id="fs" aria-label="Layar penuh" title="Layar penuh">⛶</button>
+<div class="toast" id="toast" role="status" hidden></div>
+<button id="gear" aria-label="Pengaturan" aria-expanded="false" aria-controls="settings">⚙</button>
+<div class="panel" id="settings" hidden>
+  <h2>Pengaturan <button id="closeset" aria-label="Tutup pengaturan">✕</button></h2>
+  <div class="lab">Mobil</div>
+  <div class="row" role="group" aria-label="Mobil">
+    <button data-car="jeep" aria-pressed="true">Jip</button>
+    <button data-car="pickup" aria-pressed="false">Pikap</button>
+    <button data-car="truck" aria-pressed="false">Truk Baja</button>
+  </div>
+  <div class="lab">Suasana</div>
+  <div class="row wrap" role="group" aria-label="Suasana">
+    <button data-theme="wasteland" aria-pressed="true">Kiamat</button>
+    <button data-theme="normal" aria-pressed="false">Normal</button>
+    <button data-theme="snow" aria-pressed="false">Salju</button>
+    <button data-theme="desert" aria-pressed="false">Gurun</button>
+    <button data-theme="rain" aria-pressed="false">Hujan</button>
+    <button data-theme="sunset" aria-pressed="false">Senja</button>
+  </div>
+  <div class="lab">Gaya render</div>
+  <div class="row" role="group" aria-label="Gaya render">
+    <button data-mode="pixel" aria-pressed="true">Piksel</button>
+    <button data-mode="ascii" aria-pressed="false">ASCII</button>
+    <button data-mode="smooth" aria-pressed="false">3D</button>
+  </div>
+  <div class="row">
+    <label for="pixsize" style="flex:0 0 auto;font-size:14px">Ukuran piksel</label>
+    <input type="range" id="pixsize" min="1.5" max="5" step="0.5" value="2">
+    <output id="pixval">2×</output>
+  </div>
+  <div class="lab">Kamera</div>
+  <div class="row">
+    <button id="rl" aria-label="Putar kamera ke kiri">↺</button>
+    <button id="rr" aria-label="Putar kamera ke kanan">↻</button>
+    <button id="zi" aria-label="Perbesar">＋</button>
+    <button id="zo" aria-label="Perkecil">−</button>
+  </div>
+  <div class="lab">Suara</div>
+  <div class="row">
+    <label class="check" style="flex:0 0 auto"><input type="checkbox" id="snd" checked> Nyala</label>
+    <input type="range" id="vol" min="0" max="1" step="0.05" value="0.7" aria-label="Volume">
+    <output id="volval">70%</output>
+  </div>
+  <label class="check"><input type="checkbox" id="autogas"> Gas otomatis</label>
+  <button id="rs">Kembalikan mobil ke lintasan</button>
+  <div class="keys">
+    <b>↑</b> maju · <b>↓</b> rem / mundur · <b>← →</b> belok<br>
+    <b>Spasi</b> drift · <b>R</b> kembali ke lintasan<br>
+    Tabrak zombie untuk membasmi. Hancurkan <b>peti hijau</b> untuk dapat senjata.<br>
+    <b>Q / E</b> putar kamera · <b>scroll</b> zoom · <b>M</b> suara · <b>H</b> klakson (memancing zombie)
+  </div>
+</div>
+
+<div id="joy" aria-label="Joystick setir: geser kiri atau kanan, tarik ke bawah untuk rem"></div>
+<div id="jbase" hidden><div id="jknob"></div></div>
+<div class="jhint">Sentuh &amp; geser di sini untuk setir</div>
+<div class="tbtn">
+  <button data-k="horn" aria-label="Klakson: memancing zombie mendekat">Klakson</button>
+  <button data-k="brake" aria-label="Rem atau mundur">Rem</button>
+  <button data-k="hb" aria-label="Drift">Drift</button>
+</div>
+
+<div id="rotate">
+  <div>
+    <div class="ph" aria-hidden="true"></div>
+    <p>Putar HP ke posisi landscape</p>
+    <button id="playanyway">Main tetap</button>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

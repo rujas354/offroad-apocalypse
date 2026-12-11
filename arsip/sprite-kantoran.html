@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Sprite Orang Kantoran</title>
+<style>
+  body { margin:0; background:#2b2d42; color:#edf2f4; font-family: monospace; display:flex; flex-direction:column; align-items:center; gap:16px; padding:24px; }
+  .row { display:flex; gap:32px; align-items:flex-end; }
+  canvas { image-rendering: pixelated; background: #8d99ae; border: 2px solid #1a1c2c; }
+  .cap { text-align:center; font-size:12px; margin-top:4px; }
+  .pal { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; max-width:520px; }
+  .sw { display:flex; align-items:center; gap:4px; font-size:12px; }
+  .sw i { width:14px; height:14px; display:inline-block; border:1px solid #000; }
+</style>
+</head>
+<body>
+<h2>Orang Kantoran (16×25 px) · lengan kemeja digulung, tangan kosong</h2>
+<div class="row">
+  <div><canvas id="x1"></canvas><div class="cap">1× (asli)</div></div>
+  <div><canvas id="x4"></canvas><div class="cap">4×</div></div>
+  <div><canvas id="x10"></canvas><div class="cap">10× (idle, kedip)</div></div>
+</div>
+<div class="pal" id="pal"></div>
+<script>
+// Satu huruf = satu warna
+const palette = {
+  '.': null,       // transparan
+  'k': '#1a1c2c',  // outline
+  'h': '#4a2f1f',  // rambut
+  's': '#f2c29a',  // kulit
+  'S': '#d39a72',  // kulit bayangan
+  'e': '#1a1c2c',  // mata
+  'm': '#c0544a',  // mulut
+  'w': '#e8eef6',  // kemeja putih
+  'W': '#b8c4d6',  // lipatan/gulungan lengan
+  't': '#c0392b',  // dasi
+  'B': '#3a3a3a',  // ikat pinggang
+  'p': '#2c3e66',  // celana
+  'P': '#1e2b4a',  // celana bayangan
+  'b': '#5a3a22',  // sepatu
+};
+
+const officeWorker = [
+  '....kkkkkkkk....',
+  '...khhhhhhhhk...',
+  '...khhhhhhhhk...',
+  '...khsssssshk...',
+  '...kssessessk...',
+  '...kssssssssk...',
+  '...kSssssssSk...',
+  '....kssmmssk....',
+  '.....kwSSwk.....',
+  '..kkkwwttwwkkk..',
+  '.kwwwwwttwwwwwk.',
+  'kWWWkwwttwwkWWWk',   // gulungan lengan (menonjol)
+  'kWwWkwwttwwkWwWk',
+  'kksskwwttwwksskk',   // lengan bawah (kulit)
+  '.ksskwwttwwkssk.',
+  '.kSskwwttwwksSk.',
+  '.kSSkBBBBBBkSSk.',   // tangan kosong + ikat pinggang
+  '..kkkppppppkkk..',
+  '....kppPPppk....',
+  '....kppPPppk....',
+  '....kppPPppk....',
+  '....kppPPppk....',
+  '....kppkkppk....',
+  '...kbbbkkbbbk...',
+  '...kkkkkkkkkk...',
+];
+// versi mata tertutup untuk kedip
+const blink = officeWorker.slice();
+blink[4] = '...kssSssSssk...';
+
+officeWorker.forEach((r,i)=>{ if(r.length!==16) console.error('baris',i,'panjang',r.length); });
+
+function drawSprite(ctx, sprite, x, y) {
+  sprite.forEach((row, j) => [...row].forEach((c, i) => {
+    if (palette[c]) { ctx.fillStyle = palette[c]; ctx.fillRect(x + i, y + j, 1, 1); }
+  }));
+}
+function setup(id, scale) {
+  const c = document.getElementById(id);
+  c.width = 20; c.height = 29;
+  c.style.width = 20*scale+'px'; c.style.height = 29*scale+'px';
+  return c.getContext('2d');
+}
+const c1 = setup('x1',1), c4 = setup('x4',4), c10 = setup('x10',10);
+drawSprite(c1, officeWorker, 2, 2);
+drawSprite(c4, officeWorker, 2, 2);
+
+// animasi idle: napas naik-turun 1px + kedip sesekali
+let t = 0;
+function loop() {
+  t++;
+  c10.clearRect(0,0,20,29);
+  const bob = Math.floor(t/30) % 2;          // naik-turun tiap 0.5 detik
+  const eyes = (t % 180) < 8 ? blink : officeWorker;
+  drawSprite(c10, eyes, 2, 2 + bob);
+  requestAnimationFrame(loop);
+}
+loop();
+
+const pal = document.getElementById('pal');
+Object.entries(palette).forEach(([k,v])=>{ if(!v) return;
+  pal.insertAdjacentHTML('beforeend', `<span class="sw"><i style="background:${v}"></i>'${k}'</span>`); });
+</script>
+</body>
+</html>

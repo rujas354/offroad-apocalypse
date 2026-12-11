@@ -1,0 +1,45 @@
+# Offroad Zombie
+
+An **isometric pixel-art** driving game set in a zombie apocalypse, built with [Three.js](https://threejs.org).
+Ram zombies, smash supply crates to collect sharp weapons for your car, and survive as long as you can.
+
+## How to play
+
+| Desktop | Mobile (landscape) |
+| --- | --- |
+| **↑ / W** throttle · **↓ / S** brake/reverse · **← →** steer | Auto throttle; drag on the left side of the screen to steer |
+| **Space** drift · **H** horn (lures zombies) | **Drift**, **Brake** and **Horn** buttons |
+| **R** back to the track · **Q / E** rotate camera · **M** sound | ⚙ button for settings |
+
+In ⚙ settings you can pick a **car** (Jeep, Pickup, Steel Truck), an **atmosphere** (Wasteland, Normal, Snow, Desert, Rain, Sunset),
+a render style (Pixel, ASCII, 3D) and the sound volume.
+
+**Weapons** come from green supply crates or lie around ruins and towers: front spikes, spinning saws, side blades, wheel scythes and steel armor.
+Drive slowly into zombies and they grab your car, so speed up or drift to throw them off.
+
+## Run locally
+
+```bash
+npm install
+npm run build   # builds game.js from src/
+npm start       # open http://localhost:8080
+```
+
+## Code structure
+
+- `index.html` — HUD, settings panel, touch controls
+- `src/world.part.js` — terrain, atmospheres, buildings, trees, minimap
+- `src/car.part.js` — three car models and their weapons
+- `src/fx.part.js` — dust, skid marks, car state
+- `src/input.part.js` — keyboard, joystick, camera, pixel/ASCII rendering
+- `src/sfx.part.js` — all sound effects (synthesized with Web Audio, no audio files)
+- `src/zom.part.js` — zombies, crates, items, health, game over
+- `src/phys.part.js` — car physics and the main loop
+
+`build.mjs` concatenates these parts (order matters) and bundles them with esbuild into `game.js`.
+
+The game's in-game text is in Indonesian.
+
+## Archive
+
+`arsip/` holds earlier experiments: a pixel village, an office-worker sprite and the first offroad version.
