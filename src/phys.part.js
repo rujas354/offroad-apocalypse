@@ -209,6 +209,7 @@ function frame(now) {
   let info; for (let i = 0; i < 2; i++) info = physics(dt / 2);
   updateWorld(dt, t);
   updateZ(dt, t);
+  updateFx2(dt);
   SFX.update(dt, info.sp, info.vl, !G.over && (K.gas || (autoGas && !K.brake)), S.air, G.over);
 
   car.position.set(S.x, S.y, S.z);

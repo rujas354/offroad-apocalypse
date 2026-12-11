@@ -140,6 +140,15 @@ const SFX = (() => {
     crash(v) { if (!gate('crash', 0.2)) return; const k = Math.min(1, v / 14); tone(140, 55, 0.18, 'square', 0.2 * k); burst(0.22, 'bandpass', 900, 0.45 * k, 1); },
     knock(m) { if (!gate('knock', 0.06)) return; burst(0.07, 'bandpass', m > 2 ? 350 : rr(600, 1100), Math.min(0.4, 0.12 + m * 0.12), 2); if (m > 2) tone(110, 60, 0.2, 'square', 0.12); },
     tree() { burst(0.09, 'highpass', 2200, 0.35, 0.8); tone(150, 70, 0.6, 'sawtooth', 0.06, 0.05); },
+    // semburan api: whoosh menyapu + gemuruh rendah + derak
+    fire() { burst(1.1, 'bandpass', 300, 0.7, 0.8, 2400); burst(1.8, 'lowpass', 500, 0.55, 0.6, 120, 0.05); tone(70, 38, 1.2, 'sawtooth', 0.18);
+      for (let i = 0; i < 18; i++) burst(0.03, 'highpass', rr(2500, 5000), rr(0.08, 0.2), 1, 0, 0.2 + Math.random() * 2.2); },
+    ready() { tone(880, 880, 0.12, 'triangle', 0.14); tone(1320, 1320, 0.2, 'triangle', 0.12, 0.08); burst(0.25, 'bandpass', 1200, 0.1, 1, 3000, 0.02); },
+    // zombie tertabrak tapi belum mati: dentum daging + erang
+    zhit(type) { if (!gate('zhit', 0.07)) return; const big = type === 2;
+      burst(0.12, 'lowpass', big ? 380 : 650, 0.55, 1.2); tone(big ? 95 : 140, big ? 45 : 70, 0.16, 'square', 0.16); burst(0.05, 'bandpass', 2000, 0.18, 3);
+      if (Math.random() < 0.6) groanV(big ? 0.16 : 0.1, 0.35, big ? 0.7 : 1.2); },
+    rise(type, dist) { if (!gate('rise', 0.35) || dist > 28) return; groanV(0.12 * Math.max(0.2, 1 - dist / 28), type === 2 ? 0.9 : 0.5, type === 2 ? 0.6 : 1); },
     thud() { if (!gate('thud', 0.15)) return; burst(0.3, 'lowpass', 200, 0.5); tone(70, 35, 0.3, 'sine', 0.35); },
   };
 })();

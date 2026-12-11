@@ -1,19 +1,19 @@
 // ================= input =================
 const isTouch = matchMedia('(pointer: coarse)').matches;
-const K = { gas: 0, brake: 0, left: 0, right: 0, hb: 0, joy: 0, horn: 0 };
+const K = { gas: 0, brake: 0, left: 0, right: 0, hb: 0, joy: 0, fire: 0 };
 let autoGas = isTouch;
-const KEYMAP = { arrowup: 'gas', w: 'gas', arrowdown: 'brake', s: 'brake', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', ' ': 'hb', h: 'horn' };
+const KEYMAP = { arrowup: 'gas', w: 'gas', arrowdown: 'brake', s: 'brake', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', ' ': 'hb', h: 'fire', f: 'fire' };
 window.__keys = K;
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input')) return;
   const k = e.key.toLowerCase();
-  if (KEYMAP[k]) { K[KEYMAP[k]] = 1; e.preventDefault(); }
+  if (KEYMAP[k]) { K[KEYMAP[k]] = 1; e.preventDefault(); if (KEYMAP[k] === 'fire' && !e.repeat) K.fireQ = 1; }
   if (k === 'q') rotate(-1); if (k === 'e') rotate(1); if (k === 'r') resetCar();
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (KEYMAP[k]) K[KEYMAP[k]] = 0; });
 addEventListener('blur', () => { for (const k in K) K[k] = 0; });
 document.querySelectorAll('[data-k]').forEach(b => {
-  const on = e => { e.preventDefault(); K[b.dataset.k] = 1; b.setAttribute('aria-pressed', 'true'); };
+  const on = e => { e.preventDefault(); K[b.dataset.k] = 1; if (b.dataset.k === 'fire') K.fireQ = 1; b.setAttribute('aria-pressed', 'true'); };
   const off = () => { K[b.dataset.k] = 0; b.setAttribute('aria-pressed', 'false'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
 });

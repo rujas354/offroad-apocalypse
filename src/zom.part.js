@@ -54,20 +54,21 @@ function lootType() {
 function dropItem(x, z) { SFX.crate(); addItem(lootType(), x, z, true); puff(x, heightAt(x, z) + 0.4, z, 1.5, 6, 1.5, '#f3d36b', 0.7); }
 
 // ---------- noda darah di tanah ----------
-const SPN = 220;
+const SPN = 320;
 const splat = new THREE.InstancedMesh(new THREE.CircleGeometry(0.5, 7).rotateX(-Math.PI / 2),
   new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), SPN);
 splat.frustumCulled = false; scene.add(splat); let spI = 0;
 for (let i = 0; i < SPN; i++) { splat.setMatrixAt(i, ZERO); splat.setColorAt(i, col.set('#6e1710')); }
-function addSplat(x, z, s) {
+function addSplat(x, z, s, c) {
   dummy.position.set(x, heightAt(x, z) + 0.06, z); dummy.rotation.set(0, R(0, 6), 0); dummy.scale.set(s * R(0.8, 1.3), 1, s * R(0.7, 1.1)); dummy.updateMatrix();
-  splat.setMatrixAt(spI = (spI + 1) % SPN, dummy.matrix); splat.setColorAt(spI, col.set(rnd() < 0.5 ? '#6e1710' : '#5a1a12')); splat.instanceMatrix.needsUpdate = true; splat.instanceColor.needsUpdate = true;
+  splat.setMatrixAt(spI = (spI + 1) % SPN, dummy.matrix); splat.setColorAt(spI, col.set(c || (rnd() < 0.5 ? '#6e1710' : '#5a1a12'))); splat.instanceMatrix.needsUpdate = true; splat.instanceColor.needsUpdate = true;
   dummy.scale.set(1, 1, 1);
 }
 const BLOOD = '#7c1a12';
+const addMark = (x, z, s, c) => addSplat(x, z, s, c);
 
 // ---------- model zombie (instanced, 7 bagian) ----------
-const ZN = 170;
+const ZN = 260;
 const zGeo = [
   new THREE.BoxGeometry(0.17, 0.72, 0.2).translate(0, -0.36, 0),  // 0 kaki kiri
   new THREE.BoxGeometry(0.17, 0.72, 0.2).translate(0, -0.36, 0),  // 1 kaki kanan
@@ -87,8 +88,10 @@ const SKIN = ['#8fa07a', '#9aa585', '#7f9470', '#a3a88a', '#8a9a80'];
 const SHIRT = ['#5a6a7a', '#7a4a3a', '#4a5a3a', '#8a8070', '#3a3a4a', '#9a6a4a', '#5a4a6a', '#a09a8a', '#6a2e2a', '#c8c2b0'];
 const PANTS = ['#3a3f4a', '#4a3f34', '#2f3a3a', '#5a5048', '#2a3548'];
 const Z = Array.from({ length: ZN }, () => ({ on: false, st: 0, x: 0, y: 0, z: 0, hd: 0, sp: 1, s: 1, ph: 0, vx: 0, vy: 0, vz: 0,
-  q: new THREE.Quaternion(), w: new V3(), t: 0, lf: 0, ll: 0, cd: 0, wa: 0, wt: 0, ground: false, lie: 0 }));
-function spawnZ(x, z, runner) {
+  q: new THREE.Quaternion(), w: new V3(), t: 0, lf: 0, ll: 0, cd: 0, wa: 0, wt: 0, ground: false, lie: 0, ql: new THREE.Quaternion(), type: 0, hp: 2, inv: 0, burn: 0, down: 0, up: 0, lunge: 0 }));
+// jenis zombie: pejalan (2 tabrakan), pelari (2, cepat), raksasa (3, lambat tapi sakit)
+const ZT = [{ n: 'walker', hp: 2, s: [0.92, 1.1] }, { n: 'runner', hp: 2, s: [0.9, 1.0] }, { n: 'brute', hp: 3, s: [1.35, 1.5] }];
+function spawnZ(x, z, runner, brute) {
   let i = Z.findIndex(o => !o.on);
   if (i < 0) { // daur ulang zombie paling jauh dari mobil
     let far = -1, fd = 60 * 60;
@@ -96,16 +99,17 @@ function spawnZ(x, z, runner) {
     if (far < 0) return; i = far;
   }
   const o = Z[i];
-  Object.assign(o, { on: true, st: 0, x, z, y: heightAt(x, z), hd: R(-3.14, 3.14), sp: runner ? R(3.6, 4.4) : R(1.2, 2.2), s: R(0.92, 1.1), ph: R(0, 6),
-    t: 0, cd: 0, wa: R(-3.14, 3.14), wt: R(1, 5), ground: false, lie: 0, yell: 0, lure: 0 });
-  const skin = pick(SKIN), shirt = pick(SHIRT), pants = pick(PANTS);
+  const type = brute ? 2 : runner ? 1 : 0, ty = ZT[type];
+  Object.assign(o, { on: true, st: 0, x, z, y: heightAt(x, z), hd: R(-3.14, 3.14), sp: type === 1 ? R(3.6, 4.4) : type === 2 ? R(1.3, 1.8) : R(1.3, 2.3), s: R(ty.s[0], ty.s[1]), ph: R(0, 6),
+    t: 0, cd: 0, wa: R(-3.14, 3.14), wt: R(1, 5), ground: false, lie: 0, yell: 0, lure: 0, type, hp: ty.hp, inv: 0, burn: 0, down: 0, up: 0, lunge: 0 });
+  const skin = type === 2 ? pick(['#6f7f5c', '#7a845e', '#66735a']) : pick(SKIN), shirt = type === 2 ? pick(['#3a2a22', '#4a3a2a', '#2e2a26']) : pick(SHIRT), pants = pick(PANTS);
   [pants, pants, shirt, skin, skin, skin].forEach((c, k) => { zMesh[k].setColorAt(i, col.set(c)); zMesh[k].instanceColor.needsUpdate = true; });
 }
 const okSpot = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < LIM - 3 && Math.hypot(x - P.x, z - P.z) > P.r + 1 &&
   !blockers.some(b => x > b.x0 - 0.5 && x < b.x1 + 0.5 && z > b.z0 - 0.5 && z < b.z1 + 0.5) && !solids.some(c => Math.hypot(x - c.x, z - c.z) < c.r + 0.5);
 function horde(cx, cz, n) {
-  const runners = G.kills > 25 ? 0.18 : G.kills > 8 ? 0.08 : 0;
-  for (let k = 0, tries = 0; k < n && tries < n * 4; tries++) { const x = cx + R(-3.5, 3.5), z = cz + R(-3.5, 3.5); if (okSpot(x, z)) { spawnZ(x, z, rnd() < runners); k++; } }
+  const runners = G.kills > 25 ? 0.22 : G.kills > 8 ? 0.12 : 0.04, brutes = G.kills > 40 ? 0.14 : G.kills > 12 ? 0.09 : 0.05;
+  for (let k = 0, tries = 0; k < n && tries < n * 4; tries++) { const x = cx + R(-3.5, 3.5), z = cz + R(-3.5, 3.5); if (okSpot(x, z)) { const u = rnd(); spawnZ(x, z, u < runners, u > 1 - brutes); k++; } }
 }
 
 // ---------- grid pohon supaya zombie tidak menembus batang ----------
@@ -180,7 +184,7 @@ function zWorld() {
   spots.forEach((L, k) => { const a = R(0, 6.28), x = L.x + Math.cos(a) * (L.size + 1.5), z = L.z + Math.sin(a) * (L.size + 1.5); addItem(bag[k % bag.length], x, z); });
   // zombie awal tersebar di seluruh map
   Z.forEach(o => o.on = false);
-  for (let i = 0; i < 400 && Z.filter(o => o.on).length < 95; i++) {
+  for (let i = 0; i < 400 && Z.filter(o => o.on).length < 150; i++) {
     const L = rnd() < 0.55 ? pick(LAYOUT) : null, cx = L ? L.x + R(-12, 12) : R(-LIM, LIM), cz = L ? L.z + R(-12, 12) : R(-LIM, LIM);
     if (Math.hypot(cx - S.x, cz - S.z) < 30 && Math.hypot(cx - TR(-0.6) * Math.cos(-0.6), cz - TR(-0.6) * Math.sin(-0.6)) < 30) continue;
     horde(cx, cz, Math.round(R(1, 5)));
@@ -192,39 +196,87 @@ function zWorld() {
 // ---------- tabrakan mobil ↔ zombie (dipanggil tiap sub-langkah fisika) ----------
 let HL = 2.2, HW = 0.98, HR = 2.2;
 const carDims = () => { HL = CM.f - 0.05; HR = -CM.r - 0.05; HW = CM.hw; };
-function killZ(o, nx, nz, power) {
-  const sp = Math.hypot(S.vx, S.vz);
-  o.st = 2; o.t = 0; o.ground = false; o.lie = 0;
-  o.vx = S.vx * R(0.6, 1.0) + nx * (2 + power); o.vz = S.vz * R(0.6, 1.0) + nz * (2 + power); o.vy = R(3, 5) + sp * 0.16;
-  o.q.setFromAxisAngle(UPV, o.hd); o.w.set(R(-1, 1), R(-1, 1), R(-1, 1)).multiplyScalar(5 + sp * 0.4);
-  puff(o.x, o.y + 1, o.z, 1.6 + sp * 0.06, 7, 1.3, BLOOD, 0.75); puff(o.x, o.y + 1.3, o.z, 1, 3, 1.6, SKIN[0], 0.5);
-  addSplat(o.x + nx * 0.8, o.z + nz * 0.8, R(0.9, 1.6));
+const CHAR = '#2a2420';
+function killZ(o, nx, nz, power, fire) {
+  const sp = Math.hypot(S.vx, S.vz), cv = fire ? 0 : 1;
+  o.st = 2; o.t = 0; o.ground = false; o.lie = 0; o.burn = fire ? Math.max(o.burn, 2.5) : o.burn;
+  o.vx = S.vx * R(0.6, 1.0) * cv + nx * (2 + power); o.vz = S.vz * R(0.6, 1.0) * cv + nz * (2 + power); o.vy = R(3, 5) + sp * 0.16 * cv;
+  o.q.setFromAxisAngle(UPV, o.hd); o.w.set(R(-1, 1), R(-1, 1), R(-1, 1)).multiplyScalar(5 + sp * 0.4 * cv);
+  gore(o, nx, nz, 1.4 + sp * 0.05, fire);
+  addSplat(o.x + nx * 0.8, o.z + nz * 0.8, R(0.9, 1.6) * (o.type === 2 ? 1.4 : 1), fire ? CHAR : 0);
+  if (fire) { const i = Z.indexOf(o); [3, 2, 0, 1, 4, 5].forEach(k => { zMesh[k].setColorAt(i, col.set(CHAR)); zMesh[k].instanceColor.needsUpdate = true; }); }
   G.kills++; G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 1.6;
-  S.shake = Math.max(S.shake, 0.18);
+  S.shake = Math.max(S.shake, o.type === 2 ? 0.4 : 0.2);
   if (G.kills > G.best) { G.best = G.kills; try { localStorage.setItem('zombie-best', G.best); } catch (_) { /* abaikan */ } }
   showKill(); SFX.kill(sp, G.own.saw || G.own.blade || G.own.spike || G.own.wheel);
+  if (o.type === 2) SFX.thud(10);
+}
+// muncratan darah + potongan daging (partikel debu berwarna) + percikan
+function gore(o, nx, nz, k, fire) {
+  const y = o.y + 1.1 * o.s;
+  if (fire) { flame(o.x, y - 0.4, o.z, 1.2, 10, 1.2, 1.1); puff(o.x, y, o.z, 1, 4, 1.6, '#3a3432', 0.9); return; }
+  puff(o.x, y, o.z, k, 8, 1.3, BLOOD, 0.75); puff(o.x + nx * 0.4, y, o.z + nz * 0.4, k * 1.3, 4, 2, '#a3221a', 0.45);
+  puff(o.x, y + 0.2, o.z, k * 0.8, 3, 1.8, SKIN[o.type === 2 ? 2 : 0], 0.5);
+}
+// pukulan: kurangi nyawa zombie; kalau masih hidup ia terpental lalu bangun lagi
+function hitZ(o, nx, nz, power, dmg, metal) {
+  if (o.inv > 0 || o.st === 2) return false;
+  o.hp -= dmg; o.inv = 0.4;
+  if (metal) sparks(o.x, o.y + 0.9 * o.s, o.z, 10, 7);
+  if (o.hp <= 0.01) { killZ(o, nx, nz, power); return true; }
+  knockZ(o, nx, nz, power, 1);
+  return true;
+}
+function knockZ(o, nx, nz, power, fromCar) {
+  const sp = Math.hypot(S.vx, S.vz) * fromCar, heavy = o.type === 2 ? 0.55 : 1;
+  o.st = 3; o.t = 0; o.ground = false; o.lie = 0; o.up = 0; o.down = (o.type === 2 ? R(0.6, 0.9) : R(0.9, 1.5));
+  o.vx = (S.vx * fromCar * R(0.7, 1.0) + nx * (3 + power)) * heavy; o.vz = (S.vz * fromCar * R(0.7, 1.0) + nz * (3 + power)) * heavy;
+  o.vy = (R(4, 6) + sp * 0.22) * heavy;
+  o.q.setFromAxisAngle(UPV, o.hd); o.w.set(R(-1, 1), R(-0.5, 0.5), R(-1, 1)).multiplyScalar((5 + sp * 0.35) * heavy);
+  gore(o, nx, nz, 1 + sp * 0.04, false); addSplat(o.x, o.z, R(0.5, 0.9));
+  S.shake = Math.max(S.shake, o.type === 2 ? 0.3 : 0.14);
+  SFX.zhit(o.type);
+}
+function burnZ(o, nx, nz) {
+  o.burn = 3.2; o.inv = 0;
+  if (o.st === 1) o.st = 0;
+  o.hp -= 1.2;
+  if (o.hp <= 0.01) killZ(o, nx, nz, 5, true);
+  else knockZ(o, nx, nz, 4, 0);
 }
 function zHit() {
   if (G.over) return;
   carDims();
   const sh = Math.sin(S.hd), ch = Math.cos(S.hd), vf = S.vx * sh + S.vz * ch, vl = S.vx * ch - S.vz * sh, sp = Math.hypot(S.vx, S.vz), own = G.own;
   for (const o of Z) {
-    if (!o.on || o.st !== 0) continue;
+    if (!o.on || (o.st !== 0 && o.st !== 3)) continue;
     const dx = o.x - S.x, dz = o.z - S.z;
     if (dx * dx + dz * dz > 30) continue;
+    if (o.st === 3) { // terkapar & dilindas
+      if (!o.ground || o.inv > 0 || sp < 3 || S.y - o.y > 1.2) continue;
+      const lf = dx * sh + dz * ch, ll = dx * ch - dz * sh;
+      if (lf < HL && lf > -HR && Math.abs(ll) < HW) { hitZ(o, 0, 0, 0, 1 + (sp > 14 ? 0.5 : 0)); S.suspV += 1.2; SFX.thud(4); }
+      continue;
+    }
     const lf = dx * sh + dz * ch, ll = dx * ch - dz * sh;
     const nearWheel = Math.abs(Math.abs(lf) - 1.3) < 0.65;
     const front = HL + 0.3 + (own.saw ? 0.85 : own.spike ? 0.4 : 0);
     const side = HW + 0.3 + (own.blade && Math.abs(lf) < 1.4 ? 0.55 : 0) + (own.wheel && nearWheel ? 0.5 : 0);
     if (lf > front || lf < -HR - 0.3 || Math.abs(ll) > side) continue;
     const nx = dx / (Math.hypot(dx, dz) || 1), nz = dz / (Math.hypot(dx, dz) || 1);
-    if (S.y - o.y > 1.4) { if (S.vy < -3) killZ(o, nx, nz, 1); continue; } // mobil lewat di atas; mendarat = gepeng
+    if (S.y - o.y > 1.4) { if (S.vy < -3) hitZ(o, nx, nz, 1, 2); continue; } // mobil lewat di atas; mendarat = gepeng
     const face = lf > HL - 0.45 && Math.abs(ll) < HW + 0.25 ? 'f' : lf < -HR + 0.45 ? 'r' : 's';
-    let kill = false, slow = 0.985;
-    if (face === 'f') { kill = vf > (own.spike ? 2.2 : 7) || (own.saw && Math.abs(ll) < 1.3); if (own.spike || own.saw) slow = 0.995; }
-    else if (face === 'r') kill = vf < -5;
-    else { kill = (own.blade && sp > 1.2 && Math.abs(lf) < 1.5) || (own.wheel && nearWheel && sp > 2) || Math.abs(vl) > 5 || sp > 13; if (own.blade || own.wheel) slow = 0.997; }
-    if (kill) { killZ(o, nx, nz, face === 'f' ? Math.max(0, vf) * 0.25 : 2); S.vx *= slow; S.vz *= slow; continue; }
+    // kekuatan tabrakan: kecepatan + senjata di sisi itu
+    let hit = false, metal = false, slow = 0.985, imp = 0;
+    if (face === 'f') { imp = Math.max(0, vf); hit = vf > (own.spike ? 2.2 : 7) || (own.saw && Math.abs(ll) < 1.3); metal = own.spike || own.saw; if (metal) slow = 0.995; }
+    else if (face === 'r') { imp = -vf; hit = vf < -5; }
+    else { imp = Math.max(Math.abs(vl), sp * 0.6); metal = (own.blade && Math.abs(lf) < 1.5) || (own.wheel && nearWheel); hit = (own.blade && sp > 1.2 && Math.abs(lf) < 1.5) || (own.wheel && nearWheel && sp > 2) || Math.abs(vl) > 5 || sp > 13; if (metal) slow = 0.997; }
+    if (hit) {
+      const dmg = 1 + (metal ? 0.5 : 0) + (imp > 15 ? 0.5 : 0) + (imp > 22 ? 0.5 : 0);
+      if (hitZ(o, nx, nz, face === 'f' ? imp * 0.25 : 2, dmg, metal)) { const k = o.type === 2 && o.st !== 2 ? 0.9 : slow; S.vx *= k; S.vz *= k; }
+      continue;
+    }
+    if (o.inv > 0) continue;
     // tidak cukup kencang: zombie terdorong lalu mencengkeram
     if (face === 'f') o.lf = HL + 0.28, o.ll = clamp(ll, -HW, HW);
     else if (face === 'r') o.lf = -HR - 0.28, o.ll = clamp(ll, -HW, HW);
@@ -241,11 +293,12 @@ function part(i, k, x, y, z, rx, rz) { eP.set(rx, 0, rz); qP.setFromEuler(eP); m
 function poseZ(i, o, t) {
   if (!o.on) { for (const m of zMesh) m.setMatrixAt(i, ZERO); return; }
   vS.set(o.s, o.s, o.s);
-  if (o.st === 2) mBase.compose(vP.set(o.x, o.y, o.z), o.q, vS);
+  if (o.st >= 2) mBase.compose(vP.set(o.x, o.y, o.z), o.q, vS);
   else { qY.setFromAxisAngle(UPV, o.hd); mBase.compose(vP.set(o.x, o.y, o.z), qY, vS); }
   let lean = 0.28, sw = Math.sin(o.ph), aL = -1.35 + Math.sin(o.ph * 0.5) * 0.15, aR = -1.25 + Math.cos(o.ph * 0.5 + 1) * 0.15, legA = 0.55, hz = Math.sin(o.ph * 0.5) * 0.25, armZ = 0, legZ = 0;
   if (o.st === 1) { lean = 0.45; aL = -1.7 + Math.sin(t * 13 + i) * 0.45; aR = -1.7 + Math.cos(t * 12 + i) * 0.45; sw = Math.sin(t * 6 + i) * 0.3; hz = Math.sin(t * 9 + i) * 0.3; }
-  if (o.st === 2) { lean = 0; sw = 0; aL = -0.4; aR = 0.3; legA = 0; armZ = 1.1; legZ = 0.35; hz = 0.4; }
+  if (o.st === 3 && o.up > 0.6) { lean = 0.6; aL = -0.6; aR = -0.9; sw = 0.2; }
+  else if (o.st >= 2) { lean = 0; sw = 0; aL = -0.4; aR = 0.3; legA = 0; armZ = 1.1; legZ = 0.35; hz = 0.4; }
   const cl = Math.cos(lean), sl = Math.sin(lean);
   part(i, 0, -0.12, 0.74, 0, sw * legA, -legZ); part(i, 1, 0.12, 0.74, 0, -sw * legA, legZ);
   part(i, 2, 0, 0.72, 0, lean, 0);
@@ -256,12 +309,17 @@ function updateZ(dt, t) {
   G.time += dt; G.comboT -= dt; G.hurtT -= dt;
   const sh = Math.sin(S.hd), ch = Math.cos(S.hd), sp = Math.hypot(S.vx, S.vz), own = G.own;
   let near = 0, grabbing = 0, hordeN = 0;
-  if (K.horn && !G.hornWas && !G.over) { SFX.horn(); for (const o of Z) if (o.on && o.st === 0 && Math.hypot(o.x - S.x, o.z - S.z) < 60) o.lure = 8; }
-  G.hornWas = K.horn;
+  if (K.fireQ) { K.fireQ = 0; if (!fireSkill() && FIRE.cd > 0 && !G.over) say(`🔥 Api belum siap: ${Math.ceil(FIRE.cd)} detik lagi`); }
   for (let i = 0; i < ZN; i++) {
     const o = Z[i];
     if (!o.on) { poseZ(i, o, t); continue; }
-    o.cd -= dt; o.t += dt;
+    o.cd -= dt; o.t += dt; o.inv -= dt;
+    // terbakar: api di badan, nyawa terkikis, lari panik
+    if (o.burn > 0) {
+      o.burn -= dt;
+      if (rnd() < dt * 26) flame(o.x + R(-0.2, 0.2), o.y + R(0.4, 1.3) * o.s, o.z + R(-0.2, 0.2), 0.35, 1, 0.8, 0.8);
+      if (o.st !== 2) { o.hp -= dt * 0.7; if (o.hp <= 0.01) { killZ(o, Math.sin(o.hd), Math.cos(o.hd), 1, true); poseZ(i, o, t); continue; } }
+    }
     if (o.st === 0) {
       const dx = S.x - o.x, dz = S.z - o.z, d = Math.hypot(dx, dz);
       if (d < 45) near++;
@@ -270,22 +328,32 @@ function updateZ(dt, t) {
       if (o.sp > 3.4 && d < 28 && !o.yell && !G.over) { o.yell = 1; SFX.shriek(d); }
       if (o.lure > 0) o.lure -= dt;
       let want, spd;
-      if ((d < 34 || o.lure > 0) && !G.over) { want = Math.atan2(dx, dz); spd = o.sp * (d < 34 ? 1 : 1.3); }
+      if (o.burn > 0) { o.wt -= dt * 3; if (o.wt < 0) { o.wa = R(-3.14, 3.14); o.wt = R(1, 2); } want = o.wa; spd = o.sp * 1.3 + 1.5; }
+      else if ((d < 34 || o.lure > 0) && !G.over) {
+        want = Math.atan2(dx, dz); spd = o.sp * (d < 34 ? 1 : 1.3);
+        // menerjang saat sudah dekat
+        if (d < 7 && o.lunge <= 0 && rnd() < dt * 1.5) { o.lunge = 0.7; if (o.type !== 0 || rnd() < 0.3) SFX.snarl(d); }
+        if (o.lunge > 0) { o.lunge -= dt; spd *= o.lunge > 0 ? 2 : 1; if (o.lunge <= 0) o.lunge = -R(1.5, 3); }
+        else if (o.lunge < 0) o.lunge += dt;
+      }
       else { o.wt -= dt; if (o.wt < 0) { o.wa = R(-3.14, 3.14); o.wt = R(2, 6); } want = o.wa; spd = o.sp * 0.3; }
       if (o.cd > 0) spd = 0;
       o.hd += clamp(angDiff(want, o.hd), -2.6 * dt, 2.6 * dt);
       o.x += Math.sin(o.hd) * spd * dt; o.z += Math.cos(o.hd) * spd * dt; o.ph += spd * dt * 4.2 + dt * 0.5;
       if (d < 60) pushOut(o);
+      if (o.burn > 0 && rnd() < dt * 3) for (const p of Z) if (p !== o && p.on && p.st === 0 && p.burn <= 0 && Math.abs(p.x - o.x) < 0.9 && Math.abs(p.z - o.z) < 0.9) p.burn = 2; // api menular
       o.y = heightAt(o.x, o.z);
     } else if (o.st === 1) { // mencengkeram mobil
       grabbing++;
       o.x = S.x + o.lf * sh + o.ll * ch; o.z = S.z + o.lf * ch - o.ll * sh; o.y = heightAt(o.x, o.z);
       o.hd = Math.atan2(S.x - o.x, S.z - o.z);
-      if (!G.over) { G.hp -= dt * (own.armor ? 2.2 : 4.5); G.hurtT = 0.25; SFX.claw(); }
+      if (!G.over) { G.hp -= dt * (own.armor ? 2.2 : 4.5) * (o.type === 2 ? 1.8 : 1); G.hurtT = 0.25; SFX.claw(); }
       const side = Math.abs(o.ll) > HW, frontF = o.lf > HL;
       const cut = (side && (own.blade || own.wheel) && sp > 0.5) || (frontF && (own.saw || (own.spike && sp > 1.5)));
       const nx = (o.x - S.x) / (Math.hypot(o.x - S.x, o.z - S.z) || 1), nz = (o.z - S.z) / (Math.hypot(o.x - S.x, o.z - S.z) || 1);
-      if (cut || sp > 9 || (Math.abs(S.yawRate) > 1.7 && sp > 3.5) || S.air > 0.25 || (sp > 5 && rnd() < dt * 0.8)) killZ(o, nx, nz, 3 + sp * 0.2);
+      const tough = o.type === 2 ? 1.4 : 1;
+      if (cut) { o.st = 0; o.inv = 0; hitZ(o, nx, nz, 3 + sp * 0.2, 1.5, true); }
+      else if (sp > 9 * tough || (Math.abs(S.yawRate) > 1.7 * tough && sp > 3.5) || S.air > 0.25 || (sp > 5 && rnd() < dt * 0.8 / tough)) { o.st = 0; o.inv = 0; hitZ(o, nx, nz, 3 + sp * 0.2, 1); }
       else if (G.over && o.t > 1) { o.st = 0; o.cd = 1; }
     } else { // tumbang & terlempar
       const g = heightAt(o.x, o.z);
@@ -295,12 +363,21 @@ function updateZ(dt, t) {
         if (o.y < g + 0.15) {
           o.y = g + 0.15;
           if (o.vy < -3) { o.vy *= -0.3; o.vx *= 0.5; o.vz *= 0.5; o.w.multiplyScalar(0.5); puff(o.x, g, o.z, 0.8, 2, 0.8, T.dust); addSplat(o.x, o.z, R(0.6, 1)); }
-          else { o.ground = true; o.hd = Math.atan2(o.vx, o.vz) + R(-0.5, 0.5); qLie.setFromAxisAngle(UPV, o.hd).multiply(tmpQ.setFromAxisAngle(axX, -Math.PI / 2)); }
+          else { o.ground = true; o.hd = Math.atan2(o.vx, o.vz) + R(-0.5, 0.5); o.ql.setFromAxisAngle(UPV, o.hd).multiply(tmpQ.setFromAxisAngle(axX, rnd() < 0.5 ? -Math.PI / 2 : Math.PI / 2)); }
         }
-      } else {
-        o.lie = Math.min(1, o.lie + dt * 5); o.q.slerp(qLie, o.lie);
+      } else if (o.st === 2) {
+        o.lie = Math.min(1, o.lie + dt * 5); o.q.slerp(o.ql, o.lie);
         o.y = g + 0.15 - Math.max(0, o.t - 7) * 0.3;
         if (o.t > 9) o.on = false;
+      } else { // terkapar sebentar, lalu bangun lagi
+        o.y = g + 0.15;
+        if (o.lie < 1) { o.lie = Math.min(1, o.lie + dt * 5); o.q.slerp(o.ql, o.lie); }
+        else if ((o.down -= dt) < 0) {
+          if (o.up === 0) { SFX.rise(o.type, Math.hypot(S.x - o.x, S.z - o.z)); o.hd = Math.atan2(S.x - o.x, S.z - o.z); }
+          o.up = Math.min(1, o.up + dt * (o.type === 1 ? 2.6 : 1.7));
+          tmpQ.setFromAxisAngle(UPV, o.hd); o.q.slerp(tmpQ, o.up * 0.6 + 0.1); o.y = g + 0.15 * (1 - o.up);
+          if (o.up >= 1) { o.st = 0; o.cd = 0.2; o.y = g; o.lunge = 0; }
+        }
       }
     }
     poseZ(i, o, t);
@@ -314,14 +391,14 @@ function updateZ(dt, t) {
     if (d2 < 0.42 && d2 > 1e-6) { const d = Math.sqrt(d2), k = (0.65 - d) / 2 / d; p.x -= dx * k; p.z -= dz * k; q.x += dx * k; q.z += dz * k; }
   }
   // gelombang zombie baru makin lama makin banyak
-  const target = Math.min(120, 40 + G.time * 0.3 + G.kills * 0.3);
+  const target = Math.min(190, 70 + G.time * 0.4 + G.kills * 0.4);
   G.spawnT -= dt;
   if (!G.over && near < target && G.spawnT <= 0) {
-    G.spawnT = R(0.8, 2);
+    G.spawnT = R(0.6, 1.6);
     for (let k = 0; k < 6; k++) {
       const ahead = sp > 4 && rnd() < 0.7, a = ahead ? Math.atan2(S.vx, S.vz) + R(-0.7, 0.7) : R(-3.14, 3.14), r = R(30, 46), cx = S.x + Math.sin(a) * r, cz = S.z + Math.cos(a) * r;
       if (Math.max(Math.abs(cx), Math.abs(cz)) > LIM - 4) continue;
-      horde(cx, cz, Math.round(R(4, 7 + Math.min(6, G.kills / 15)))); break;
+      horde(cx, cz, Math.round(R(5, 9 + Math.min(8, G.kills / 12)))); break;
     }
   }
   // gergaji berputar
@@ -374,7 +451,7 @@ function showOver() {
 }
 function restart() {
   overEl.hidden = true;
-  Object.assign(G, { hp: 100, kills: 0, combo: 0, comboT: 0, over: false, overT: 0, time: 0, spawnT: 0 });
+  Object.assign(G, { hp: 100, kills: 0, combo: 0, comboT: 0, over: false, overT: 0, time: 0, spawnT: 0 }); FIRE.cd = 0; FIRE.t = -1; FIRE.ready = true;
   WEAPONS.forEach(k => equip(k, 0));
   buildWorld(TK); clearSkids(); resetCar(-0.6); zWorld(); lastHud = ''; syncHud();
 }
@@ -393,7 +470,7 @@ const carBtns = document.querySelectorAll('[data-car]');
 const syncCar = () => carBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.car === CK));
 carBtns.forEach(b => b.onclick = () => {
   if (b.dataset.car === CK) return;
-  buildCar(b.dataset.car); syncCar(); SFX.horn();
+  buildCar(b.dataset.car); syncCar(); SFX.horn(); placeLights();
   try { localStorage.setItem('zombie-car', CK); } catch (_) { /* abaikan */ }
   say(`Mobil: ${CARS[CK].n}`);
 });
