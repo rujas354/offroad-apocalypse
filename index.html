@@ -29,9 +29,12 @@ body{font:16px/1.4 "Pixelify Sans",system-ui,sans-serif;color:var(--cream);-webk
 .dash .best{font-size:12px;opacity:.85;white-space:nowrap}
 #gear,#fs{position:fixed;top:calc(12px + var(--st));right:calc(12px + var(--sr));width:44px;height:44px;padding:0;font-size:22px;z-index:4}
 #fs{right:calc(64px + var(--sr))}
-.toast{position:fixed;top:calc(64px + var(--st));right:calc(12px + var(--sr));max-width:min(300px,calc(100vw - 24px));background:var(--ink);color:var(--cream);border:2px solid var(--gold);padding:8px 12px;font-size:14px;z-index:6}
-.pop{position:fixed;left:50%;top:20%;transform:translateX(-50%);font-size:28px;font-weight:700;color:var(--cream);background:var(--acc);border:3px solid var(--ink);padding:2px 14px;box-shadow:0 4px 0 rgba(0,0,0,.25);white-space:nowrap;pointer-events:none}
-#drift{top:29%;background:var(--gold);color:var(--ink);font-size:22px}
+.stack{position:fixed;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:6;width:max-content;max-width:min(460px,calc(100vw - 24px))}
+#topstack{top:calc(12px + var(--st))}
+#botstack{bottom:calc(14px + var(--sb))}
+.toast{background:var(--ink);color:var(--cream);border:2px solid var(--gold);padding:6px 12px;font-size:14px;text-align:center}
+.pop{font-size:20px;font-weight:700;color:var(--cream);background:var(--acc);border:3px solid var(--ink);padding:1px 12px;box-shadow:0 3px 0 rgba(0,0,0,.25);white-space:nowrap}
+#drift{background:var(--gold);color:var(--ink);font-size:17px}
 #settings{top:calc(64px + var(--st));right:calc(12px + var(--sr));width:min(290px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px;z-index:4}
 #settings[hidden]{display:none}
 #settings h2{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:center}
@@ -71,9 +74,9 @@ output{flex:0 0 40px;text-align:right;font-size:14px}
 .slot{width:28px;height:28px;border:2px solid #1a100a;background:#2a1a10;display:grid;place-items:center;opacity:.35;filter:grayscale(1)}
 .slot.on{opacity:1;filter:none;border-color:var(--gold)}
 .slot canvas{width:20px;height:20px;image-rendering:pixelated}
-#killpop{top:38%;background:#7c1a12;font-size:20px}
-#killpop.big{font-size:30px;background:var(--acc)}
-#grab{top:auto;bottom:calc(120px + var(--sb));font-size:16px;background:#7c1a12;white-space:normal;max-width:min(420px,80vw);text-align:center}
+#killpop{background:#7c1a12;font-size:17px}
+#killpop.big{font-size:24px;background:var(--acc)}
+#grab{font-size:14px;background:#7c1a12;white-space:normal;text-align:center}
 #over{left:50%;top:50%;transform:translate(-50%,-50%);padding:18px 26px;text-align:center;z-index:8;min-width:240px}
 #over h2{margin:0 0 8px;font-size:30px;color:var(--gold)}
 #over p{margin:0 0 14px;font-size:18px}
@@ -104,10 +107,15 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
   <div class="slots" id="slots" aria-label="Senjata terpasang"></div>
   <div class="best">Rekor <span id="bestk">0</span> zombie</div>
 </div>
-<div class="pop" id="air" hidden></div>
-<div class="pop" id="drift" hidden>DRIFT!</div>
-<div class="pop" id="killpop" hidden></div>
-<div class="pop" id="grab" hidden>Zombie mencengkeram! Ngebut atau drift untuk melempar</div>
+<div class="stack" id="topstack">
+  <div class="pop" id="killpop" hidden></div>
+  <div class="pop" id="air" hidden></div>
+  <div class="pop" id="drift" hidden>DRIFT!</div>
+</div>
+<div class="stack" id="botstack">
+  <div class="toast" id="toast" role="status" hidden></div>
+  <div class="pop" id="grab" hidden>Zombie mencengkeram! Ngebut atau drift untuk melempar</div>
+</div>
 <div id="over" class="panel" role="dialog" aria-modal="true" aria-labelledby="overh" hidden>
   <h2 id="overh">Mobil hancur!</h2>
   <p>Zombie dibasmi: <b id="overk">0</b><br>Rekor: <b id="overb">0</b></p>
@@ -115,7 +123,6 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
 </div>
 
 <button id="fs" aria-label="Layar penuh" title="Layar penuh">⛶</button>
-<div class="toast" id="toast" role="status" hidden></div>
 <button id="gear" aria-label="Pengaturan" aria-expanded="false" aria-controls="settings">⚙</button>
 <div class="panel" id="settings" hidden>
   <h2>Pengaturan <button id="closeset" aria-label="Tutup pengaturan">✕</button></h2>
