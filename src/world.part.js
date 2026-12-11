@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 // ================= util =================
@@ -24,7 +25,8 @@ function ctex(w, h, fn, rep) {
 }
 const noise = (g, w, h, base, cols, n) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { g.fillStyle = pick(cols); g.fillRect(Math.floor(R(0, w)), Math.floor(R(0, h)), 1, 1); } };
 const lam = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
-const box = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+// balok bertepi tumpul (chamfer) → siluet lebih lembut & organik daripada kotak tajam
+const box = (w, h, d, mat) => { const m = Math.min(w, h, d); return new THREE.Mesh(m < 0.07 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 2, Math.min(m * 0.24, 0.14)), mat); };
 const dummy = new THREE.Object3D(), col = new THREE.Color(), tmpQ = new THREE.Quaternion(), UPV = new V3(0, 1, 0);
 // noise nilai halus (untuk bercak tanah, rumpun rumput, bayangan awan)
 const hash2 = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };

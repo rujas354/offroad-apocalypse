@@ -46,15 +46,15 @@ function updateGlow(dt) {
 }
 
 // ---------- lampu (jumlahnya tetap supaya shader tidak dikompilasi ulang) ----------
-const headL = new THREE.SpotLight('#fff0c8', 0, 48, 0.72, 0.5, 1.0);
+const headL = new THREE.SpotLight('#ffe8c0', 0, 64, 0.9, 1.0, 0.8);
 headL.castShadow = true; headL.shadow.mapSize.set(1024, 1024); headL.shadow.bias = -0.0015; headL.shadow.camera.near = 0.5; headL.shadow.camera.far = 48;
 const headT = new THREE.Object3D(); car.add(headL, headT); headT.position.set(0, -1.2, 14); headL.target = headT;
 const tailL = new THREE.PointLight('#ff2a1a', 0, 7, 2); car.add(tailL);
 // lampu sorot tambahan di atap: lebar, menerangi sekeliling depan mobil
-const roofL = new THREE.SpotLight('#fff6dc', 0, 34, 1.05, 0.7, 1.0); const roofT = new THREE.Object3D(); car.add(roofL, roofT); roofL.target = roofT;
+const roofL = new THREE.SpotLight('#fff0d4', 0, 40, 1.25, 1.0, 0.8); const roofT = new THREE.Object3D(); car.add(roofL, roofT); roofL.target = roofT;
 // kilat ledakan bom
 const flashL = new THREE.PointLight('#ffc070', 0, 40, 1.1); scene.add(flashL);
-const fireL = new THREE.PointLight('#ff7a2a', 0, 30, 1.25); scene.add(fireL);
+const fireL = new THREE.PointLight('#ff7a2a', 0, 40, 0.9); scene.add(fireL);
 const sirenL = new THREE.PointLight('#ff2a2a', 0, 16, 1.4); car.add(sirenL); sirenL.position.set(0, 2.6, -0.15);
 // cahaya pendar di lampu depan & belakang (malam): sprite lembut
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); const t = new THREE.CanvasTexture(c); return t; })();
@@ -62,8 +62,9 @@ const glowMat = new THREE.SpriteMaterial({ map: glowTex, color: '#fff2c8', trans
 const tailGlowMat = glowMat.clone(); tailGlowMat.color.set('#ff3a2a');
 const glows = [0, 1, 2, 3].map(i => { const s = new THREE.Sprite(i < 2 ? glowMat : tailGlowMat); s.scale.setScalar(i < 2 ? 1.6 : 1.0); car.add(s); return s; });
 // berkas sorot lampu depan (kerucut tembus pandang)
-const lbGeo = new THREE.ConeGeometry(2.6, 12, 18, 1, true).translate(0, -6, 0).rotateX(-Math.PI / 2);
-const beamMat = new THREE.MeshBasicMaterial({ color: '#fff2c0', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+const lbGeo = new THREE.ConeGeometry(2.6, 12, 18, 6, true).translate(0, -6, 0).rotateX(-Math.PI / 2);
+{ const p = lbGeo.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const f = Math.max(0, 1 - Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) / 12.3) ** 1.3; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = f; } lbGeo.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+const beamMat = new THREE.MeshBasicMaterial({ color: '#fff2c0', vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 const beams = [-0.6, 0.6].map(x => { const m = new THREE.Mesh(lbGeo, beamMat); m.rotation.x = 0.13; m.position.x = x; m.userData.ns = 1; m.castShadow = m.receiveShadow = false; car.add(m); return m; });
 
 function placeLights() {
@@ -90,14 +91,14 @@ function updateLight(dt) {
   const n = TIME.night = damp(TIME.night, nightTarget(), TIME.mode === 'cycle' ? 3 : 1.5, dt);
   const dusk = Math.max(0, 1 - Math.abs(n - 0.45) * 3.2) * (T.sunI > 2.5 ? 0.6 : 1);
   hemi.color.set(T.sky).lerp(NIGHT.sky, n); hemi.groundColor.set(T.gnd).lerp(NIGHT.gnd, n);
-  hemi.intensity = T.hemiI * (1 - n) + 0.75 * n;
+  hemi.intensity = T.hemiI * (1 - n) + 0.95 * n;
   sun.color.set(T.sun).lerp(DUSK, dusk * 0.7).lerp(NIGHT.sun, n); sun.intensity = T.sunI * (1 - n) + 0.45 * n;
   scene.background.set(T.bg).lerp(NIGHT.bg, n * 0.9);
   if (scene.fog) scene.fog.color.set(T.fog || T.bg).lerp(NIGHT.fog, n);
   // lampu mobil menyala otomatis saat gelap
   const on = ss(0.2, 0.55, n), dead = typeof G !== 'undefined' && G.over;
-  headL.intensity = dead ? 0 : on * 170; tailL.intensity = dead ? 0 : on * 6; roofL.intensity = dead ? 0 : on * 110;
-  beamMat.opacity = dead ? 0 : on * 0.09;
+  headL.intensity = dead ? 0 : on * 75; tailL.intensity = dead ? 0 : on * 6; roofL.intensity = dead ? 0 : on * 38;
+  beamMat.opacity = dead ? 0 : on * 0.16;
   const sh = on > 0.08; if (headL.castShadow !== sh) headL.castShadow = sh;
   // jendela rumah menyala di malam hari
   scene.environmentIntensity = 0.55 * (1 - n * 0.75);

@@ -121,9 +121,10 @@ function shelterBuild() {
 }
 const torchGlowMat = new THREE.SpriteMaterial({ map: glowTex, color: '#ffb050', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
 // lampu api unggun & lampu sorot berputar (malam)
-const campL = new THREE.PointLight('#ff9a40', 0, 26, 1.2); scene.add(campL);
-const searchMat = new THREE.MeshBasicMaterial({ color: '#fff6d0', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-const searchGeo = new THREE.ConeGeometry(2.2, 22, 14, 1, true).translate(0, -11, 0).rotateX(-Math.PI / 2);
+const campL = new THREE.PointLight('#ff9a40', 0, 38, 0.85); scene.add(campL);
+const searchMat = new THREE.MeshBasicMaterial({ color: '#fff6d0', vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+const searchGeo = new THREE.ConeGeometry(3.2, 22, 18, 6, true).translate(0, -11, 0).rotateX(-Math.PI / 2);
+{ const p = searchGeo.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const f = (1 - Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) / 22.3) ** 1.6; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = Math.max(0, f); } searchGeo.setAttribute('color', new THREE.BufferAttribute(c, 3)); } // memudar ke ujung
 const searches = [0, 1].map(() => { const m = new THREE.Mesh(searchGeo, searchMat); m.userData.ns = 1; scene.add(m); return m; });
 
 // ---------- muatan supply di atas mobil ----------
@@ -206,7 +207,7 @@ function syncShelterHud() {
 const tagV = new V3();
 function placeTag() {
   const [x, z] = shWorld(GA - 1, 0); tagV.set(x, SH.y + 7.5, z).project(cam);
-  const on = tagV.z < 1 && Math.abs(tagV.x) < 1.1 && Math.abs(tagV.y) < 1.1;
+  const sy = (1 - tagV.y) / 2 * innerHeight, on = tagV.z < 1 && Math.abs(tagV.x) < 1.1 && Math.abs(tagV.y) < 1.1 && sy > Math.min(190, innerHeight * 0.36); // jangan menimpa HUD atas
   tagEl.hidden = !on;
   if (on) tagEl.style.transform = `translate(${((tagV.x + 1) / 2 * innerWidth).toFixed(0)}px, ${((1 - tagV.y) / 2 * innerHeight).toFixed(0)}px) translate(-50%, -100%)`;
 }
@@ -220,12 +221,12 @@ function updateShelter(dt, t) {
     for (let k = 0; k < 2; k++) if (rnd() < dt * 30) flame(SH.fire[0] + R(-0.4, 0.4), SH.fire[1] + 0.2, SH.fire[2] + R(-0.4, 0.4), 0.3, 1, 1.1, 1.2);
     if (rnd() < dt * 6) puff(SH.fire[0] + R(-0.3, 0.3), SH.fire[1] + 2.4, SH.fire[2] + R(-0.3, 0.3), 0.3, 1, 1.6, n > 0.5 ? '#3c3a40' : '#8a8580', 1.5); // asap
     if (rnd() < dt * 4) glowP(SH.fire[0], SH.fire[1] + 1.5, SH.fire[2], R(-0.5, 0.5), R(1.5, 3), R(-0.5, 0.5), R(0.05, 0.09), R(1.5, 3), 2);
-    campL.position.set(SH.fire[0], SH.fire[1] + 2.2, SH.fire[2]); campL.intensity = (8 + 60 * n) * (0.8 + Math.random() * 0.35);
+    campL.position.set(SH.fire[0], SH.fire[1] + 2.2, SH.fire[2]); campL.intensity = (6 + 30 * n) * (0.8 + Math.random() * 0.35);
   }
   for (const [x, y, z] of SH.torches) if (rnd() < dt * 12) flame(x + R(-0.08, 0.08), y, z + R(-0.08, 0.08), 0.12, 1, 0.6, 0.45);
   torchGlowMat.opacity = 0.25 + 0.6 * n;
   // lampu sorot menyapu langit-langit malam
-  searchMat.opacity = 0.07 * ss(0.3, 0.8, n);
+  searchMat.opacity = 0.11 * ss(0.3, 0.8, n);
   searches.forEach((m, i) => { const s = i ? 1 : -1, [x, z] = shWorld(GA - 1.8, s * (GWD - 0.6)); m.position.set(x, heightAt(x, z) + 5.4, z); m.rotation.set(-0.45, Math.atan2(SHU[0], SHU[1]) + s * 0.3 + Math.sin(t * 0.5 + i * 2) * 0.7, 0); m.visible = n > 0.2; });
   for (const tr of tracers) if (tr.t > 0 && (tr.t -= dt) <= 0) tr.m.visible = false;
   placeTag();

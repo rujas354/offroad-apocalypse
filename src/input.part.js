@@ -75,21 +75,22 @@ const agIn = document.getElementById('autogas');
 agIn.checked = autoGas; agIn.onchange = () => { autoGas = agIn.checked; syncAuto(); }; syncAuto();
 
 // ================= render: piksel saja =================
-// scene dirender kecil (± 440 piksel lebar, sama di HP & desktop) lalu di-grade:
-// tone map filmic, bayangan dingin / highlight hangat, bloom kecil, vignette, tilt-shift
+// scene dirender kecil (± 640 piksel lebar, skala bulat terhadap piksel layar) lalu di-grade:
+// tone map filmic, bayangan dingin / highlight hangat, bloom, vignette
 let rtH = 1, rtW = 1;
 const lowRT = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType });
 function resize() {
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  PIX = clamp(Math.max(w, h * 1.25) / 460, 1.5, 4);
-  rtW = Math.ceil(w / PIX); rtH = Math.ceil(h / PIX);
+  // piksel game = kelipatan BULAT piksel layar asli → tajam, tidak ada piksel yang lebih lebar dari tetangganya
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = window.devicePixelRatio || 1, dw = w * dpr, dh = h * dpr;
+  const P = Math.max(2, Math.round(Math.max(dw, dh * 1.25) / 640)); PIX = P / dpr;
+  rtW = Math.ceil(dw / P); rtH = Math.ceil(dh / P);
   renderer.setPixelRatio(1); renderer.setSize(rtW, rtH, false); lowRT.setSize(rtW, rtH);
   grade.uniforms.texel.value.set(1 / rtW, 1 / rtH);
   const a = w / h; cam.top = viewH / 2; cam.bottom = -viewH / 2; cam.left = -viewH * a / 2; cam.right = viewH * a / 2; cam.updateProjectionMatrix();
 }
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const grade = new THREE.ShaderMaterial({
-  uniforms: { tScene: { value: lowRT.texture }, texel: { value: new THREE.Vector2(1, 1) }, night: { value: 0 }, dusk: { value: 0 }, tilt: { value: 0.85 }, wet: { value: 0 } },
+  uniforms: { tScene: { value: lowRT.texture }, texel: { value: new THREE.Vector2(1, 1) }, night: { value: 0 }, dusk: { value: 0 }, tilt: { value: 0.0 }, wet: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
     uniform sampler2D tScene; uniform vec2 texel; uniform float night, dusk, tilt, wet; varying vec2 vUv;
@@ -107,9 +108,11 @@ const grade = new THREE.ShaderMaterial({
       }
       // bloom kecil: hanya bagian sangat terang (lampu, api, jendela)
       vec3 bl = vec3(0.0);
-      for (int i = 0; i < 8; i++) { float a = float(i) * 0.785; vec2 d = vec2(cos(a), sin(a));
-        bl += max(tap(d * 2.5) - 0.85, 0.0) + max(tap(d * 5.0) - 0.85, 0.0) * 0.6; }
-      c += bl * (0.10 + night * 0.12);
+      // ambang tinggi di siang hari (tanah terang tidak ikut berpendar), malam: pendar lebar & lembut
+      float th = mix(1.35, 0.7, night);
+      for (int i = 0; i < 8; i++) { float a = float(i) * 0.785 + 0.39; vec2 d = vec2(cos(a), sin(a));
+        bl += max(tap(d * 3.0) - th, 0.0) * 0.5 + max(tap(d * 7.0) - th, 0.0) * 0.35 + max(tap(d * 13.0) - th, 0.0) * 0.25; }
+      c = c / (1.0 + max(c - 1.6, 0.0) * 0.5) + bl * (0.06 + night * 0.12);
       c = filmic(c);
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       // split toning: bayangan biru-ungu, highlight hangat (lebih kuat saat senja)
@@ -126,6 +129,7 @@ const grade = new THREE.ShaderMaterial({
 const gradeScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 gradeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), grade));
 const camRO = new ResizeObserver(resize); camRO.observe(canvas);
+window.__zoom = v => { viewH = v; resize(); };
 
 const camT = new THREE.Vector3(S.x, S.y, S.z), tgt = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), dir = new THREE.Vector3();
 function placeCamera(dt) {

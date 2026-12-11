@@ -73,14 +73,20 @@ const addMark = (x, z, s, c) => addSplat(x, z, s, c);
 
 // ---------- model zombie (instanced, 7 bagian) ----------
 const ZN = 260;
+// bentuk organik: anggota tubuh meruncing, dada membungkuk, tengkorak & tangan bergumpal (bukan kotak lagi)
+const zg = (...gs) => { const g = mergeGeometries(gs.map(x => (x.index ? x.toNonIndexed() : x)), false); g.computeVertexNormals(); return g; };
+const zCyl = (rt, rb, h, y, n = 6) => new THREE.CylinderGeometry(rt, rb, h, n).translate(0, y, 0);
+const zBlob = (r, x, y, z, sx = 1, sy = 1, sz = 1, k = 0.3, seed = 1) => jitter(new THREE.IcosahedronGeometry(r, 1).toNonIndexed(), k, seed).scale(sx, sy, sz).translate(x, y, z);
+const zLeg = () => zg(zCyl(0.1, 0.075, 0.36, -0.17), zCyl(0.075, 0.055, 0.34, -0.5), zBlob(0.08, 0, -0.68, 0.06, 0.9, 0.55, 1.5, 0.2, 3));
+const zArm = s => zg(zCyl(0.07, 0.055, 0.28, -0.13, 5), zCyl(0.055, 0.04, 0.26, -0.38, 5), zBlob(0.065, 0, -0.55, 0.01, 1, 1.25, 0.8, 0.45, s));
 const zGeo = [
-  new THREE.BoxGeometry(0.17, 0.72, 0.2).translate(0, -0.36, 0),  // 0 kaki kiri
-  new THREE.BoxGeometry(0.17, 0.72, 0.2).translate(0, -0.36, 0),  // 1 kaki kanan
-  new THREE.BoxGeometry(0.46, 0.58, 0.27).translate(0, 0.29, 0),  // 2 badan
-  new THREE.BoxGeometry(0.3, 0.3, 0.3).translate(0, 0.15, 0),     // 3 kepala
-  new THREE.BoxGeometry(0.13, 0.56, 0.13).translate(0, -0.28, 0), // 4 lengan kiri
-  new THREE.BoxGeometry(0.13, 0.56, 0.13).translate(0, -0.28, 0), // 5 lengan kanan
-  new THREE.BoxGeometry(0.2, 0.05, 0.03).translate(0, 0.19, 0.155), // 6 mata menyala
+  zLeg(),                                                                                  // 0 kaki kiri
+  zLeg(),                                                                                  // 1 kaki kanan
+  zg(zBlob(0.17, 0, 0.06, 0, 1.35, 0.7, 1, 0.25, 5), zBlob(0.24, 0, 0.36, -0.02, 1.05, 1.0, 0.62, 0.28, 8), zBlob(0.13, 0, 0.5, -0.1, 1.6, 0.7, 0.9, 0.3, 11)), // 2 badan bungkuk
+  zg(zCyl(0.06, 0.07, 0.12, 0.03), zBlob(0.16, 0, 0.2, 0, 0.92, 1.05, 1.0, 0.22, 13), zBlob(0.09, 0, 0.08, 0.06, 1.1, 0.55, 1.0, 0.3, 17)), // 3 kepala + rahang
+  zArm(19),                                                                                // 4 lengan kiri
+  zArm(23),                                                                                // 5 lengan kanan
+  new THREE.BoxGeometry(0.2, 0.04, 0.03).translate(0, 0.21, 0.155),                      // 6 mata menyala
 ];
 const zMesh = zGeo.map((g, k) => {
   const m = new THREE.InstancedMesh(g, k === 6 ? new THREE.MeshBasicMaterial({ color: '#ff5a2a' }) : new THREE.MeshLambertMaterial({ flatShading: true }), ZN);
