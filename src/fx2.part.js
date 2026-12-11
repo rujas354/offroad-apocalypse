@@ -46,20 +46,25 @@ function updateGlow(dt) {
 }
 
 // ---------- lampu (jumlahnya tetap supaya shader tidak dikompilasi ulang) ----------
-const headL = new THREE.SpotLight('#fff0c8', 0, 38, 0.6, 0.55, 1.1);
-headL.castShadow = true; headL.shadow.mapSize.set(1024, 1024); headL.shadow.bias = -0.0015; headL.shadow.camera.near = 0.5; headL.shadow.camera.far = 38;
+const headL = new THREE.SpotLight('#fff0c8', 0, 48, 0.72, 0.5, 1.0);
+headL.castShadow = true; headL.shadow.mapSize.set(1024, 1024); headL.shadow.bias = -0.0015; headL.shadow.camera.near = 0.5; headL.shadow.camera.far = 48;
 const headT = new THREE.Object3D(); car.add(headL, headT); headT.position.set(0, -1.2, 14); headL.target = headT;
 const tailL = new THREE.PointLight('#ff2a1a', 0, 7, 2); car.add(tailL);
+// lampu sorot tambahan di atap: lebar, menerangi sekeliling depan mobil
+const roofL = new THREE.SpotLight('#fff6dc', 0, 34, 1.05, 0.7, 1.0); const roofT = new THREE.Object3D(); car.add(roofL, roofT); roofL.target = roofT;
+// kilat ledakan bom
+const flashL = new THREE.PointLight('#ffc070', 0, 40, 1.1); scene.add(flashL);
 const fireL = new THREE.PointLight('#ff7a2a', 0, 30, 1.25); scene.add(fireL);
 const sirenL = new THREE.PointLight('#ff2a2a', 0, 16, 1.4); car.add(sirenL); sirenL.position.set(0, 2.6, -0.15);
 // berkas sorot lampu depan (kerucut tembus pandang)
 const lbGeo = new THREE.ConeGeometry(2.6, 12, 18, 1, true).translate(0, -6, 0).rotateX(-Math.PI / 2);
 const beamMat = new THREE.MeshBasicMaterial({ color: '#fff2c0', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-const beams = [-0.6, 0.6].map(x => { const m = new THREE.Mesh(lbGeo, beamMat); m.rotation.x = 0.13; m.position.x = x; car.add(m); return m; });
+const beams = [-0.6, 0.6].map(x => { const m = new THREE.Mesh(lbGeo, beamMat); m.rotation.x = 0.13; m.position.x = x; m.userData.ns = 1; m.castShadow = m.receiveShadow = false; car.add(m); return m; });
 
 function placeLights() {
   headL.position.set(0, 1.15, CM.f - 0.1); headT.position.set(0, -1.5, CM.f + 13); tailL.position.set(0, 1.0, CM.r - 0.4);
   beams.forEach(b => { b.position.y = 1.0; b.position.z = CM.f + 0.05; });
+  roofL.position.set(0, (CM.roof || 2.1) + 0.1, 0.4); roofT.position.set(0, -2, 9);
 }
 placeLights();
 
@@ -86,8 +91,8 @@ function updateLight(dt) {
   if (scene.fog) scene.fog.color.set(T.fog || T.bg).lerp(NIGHT.fog, n);
   // lampu mobil menyala otomatis saat gelap
   const on = ss(0.2, 0.55, n), dead = typeof G !== 'undefined' && G.over;
-  headL.intensity = dead ? 0 : on * 90; tailL.intensity = dead ? 0 : on * 5;
-  beamMat.opacity = dead ? 0 : on * 0.07;
+  headL.intensity = dead ? 0 : on * 170; tailL.intensity = dead ? 0 : on * 6; roofL.intensity = dead ? 0 : on * 110;
+  beamMat.opacity = dead ? 0 : on * 0.09;
   const sh = on > 0.08; if (headL.castShadow !== sh) headL.castShadow = sh;
   // jendela rumah menyala di malam hari
   if (MAT.glass) MAT.glass.emissive.set('#ffc860').multiplyScalar(on * 0.85);
@@ -168,12 +173,12 @@ timeBtns.forEach(b => b.onclick = () => {
   say(`Waktu: ${b.textContent}`);
 });
 syncTime();
-function updateFx2(dt) { updateSiren(dt); updateLight(dt); updateFire(dt); updateGlow(dt); exhaust(dt); syncFireHud(); }
+function updateFx2(dt) { updateBoom(dt); updateSiren(dt); updateLight(dt); updateFire(dt); updateGlow(dt); exhaust(dt); syncFireHud(); }
 window.__fire = FIRE; window.__time = TIME; window.__fireSkill = fireSkill;
 
 // ---------- sirene mobil polisi ----------
 const sirenBtn = document.getElementById('sirenbtn');
-const RED = new THREE.Color('#ff2a2a'), BLUE = new THREE.Color('#2a6bff'), DIM_R = new THREE.Color('#5a1414'), DIM_B = new THREE.Color('#142a5a');
+const RED = new THREE.Color('#ff2a2a'), BLUE = new THREE.Color('#2a6bff'), DIM_R = new THREE.Color('#4a3434'), DIM_B = new THREE.Color('#343a4a');
 function toggleSiren(force) {
   if (!CM.police) { say('🚨 Sirene hanya ada di mobil Polisi (pilih di ⚙)'); return; }
   SIREN.on = force !== undefined ? force : !SIREN.on; SFX.whoop(SIREN.on);
@@ -197,3 +202,42 @@ function updateSiren(dt) {
 }
 sirenBtn.addEventListener('click', () => toggleSiren());
 window.__siren = SIREN;
+
+// ---------- ledakan bom ----------
+const ringGeo = new THREE.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2);
+const ringMat = new THREE.MeshBasicMaterial({ color: '#ffd9a0', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+const shock = new THREE.Mesh(ringGeo, ringMat); shock.visible = false; shock.userData.ns = 1; scene.add(shock);
+const BOOM = { t: -1, x: 0, z: 0, y: 0 };
+const BR = 12; // jari-jari ledakan
+function explode(x, z) {
+  const y = heightAt(x, z);
+  Object.assign(BOOM, { t: 0, x, z, y });
+  S.shake = 1; SFX.bomb();
+  let n = 0;
+  for (const o of Z) {
+    if (!o.on || o.st === 2) continue;
+    const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz);
+    if (d > BR * 1.4) continue;
+    const nx = dx / (d || 1), nz = dz / (d || 1);
+    if (d < BR) { if (o.st === 1) o.st = 0; killZ(o, nx, nz, 10 * (1 - d / BR) + 4, true); o.vy += 6 * (1 - d / BR); n++; }
+    else burnZ(o, nx, nz);
+  }
+  // bola api, percikan, bara, asap tebal, debu
+  for (let k = 0; k < 90; k++) { const a = R(0, 6.28), e = R(-0.2, 1), v = R(4, 13); glowP(x, y + 0.8, z, Math.cos(a) * v * Math.cos(e), R(2, 9), Math.sin(a) * v * Math.cos(e), R(0.5, 1.1), R(0.5, 1.1), 0); }
+  sparks(x, y + 1, z, 50, 16); for (let k = 0; k < 30; k++) glowP(x + R(-2, 2), y + R(0.5, 3), z + R(-2, 2), R(-3, 3), R(2, 6), R(-3, 3), R(0.07, 0.12), R(1.5, 3), 2);
+  for (let k = 0; k < 6; k++) puff(x + R(-2, 2), y + 1.5, z + R(-2, 2), 3, 6, 2.2, k < 3 ? '#2a2624' : '#4a4642', 1.6);
+  puff(x, y + 0.3, z, 6, 16, 0.5, T.dust, 1.4);
+  addMark(x, z, 5, '#1e1a18'); for (let k = 0; k < 10; k++) { const a = R(0, 6.28), r = R(2, 6); addMark(x + Math.cos(a) * r, z + Math.sin(a) * r, R(0.8, 1.6), '#2a2320'); }
+  say(n ? `💣 BOOM! ${n} zombie hancur` : '💣 BOOM!');
+}
+function updateBoom(dt) {
+  if (BOOM.t < 0) { if (flashL.intensity > 0) flashL.intensity = 0; return; }
+  const t = BOOM.t += dt;
+  flashL.position.set(BOOM.x, BOOM.y + 3, BOOM.z);
+  flashL.intensity = t < 0.08 ? 600 : 600 * Math.exp(-(t - 0.08) * 4.5) * (0.85 + Math.random() * 0.3);
+  shock.visible = t < 0.7; const r = 1 + (1 - (1 - Math.min(1, t / 0.7)) ** 3) * BR * 1.3;
+  shock.position.set(BOOM.x, BOOM.y + 0.25, BOOM.z); shock.scale.setScalar(r); ringMat.opacity = Math.max(0, 0.85 * (1 - t / 0.7));
+  if (t < 1.2 && rnd() < 0.6) flame(BOOM.x + R(-1.5, 1.5), BOOM.y + R(0.3, 2), BOOM.z + R(-1.5, 1.5), 0.8, 2, 1.4, 1.3);
+  if (t > 1.6) { BOOM.t = -1; shock.visible = false; }
+}
+window.__explode = explode;

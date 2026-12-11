@@ -2,7 +2,7 @@
 // =====================================================================
 // ZOMBIE APOCALYPSE: zombie, peti suplai, item senjata, nyawa mobil
 // =====================================================================
-car.traverse(o => { if (o.isMesh) o.castShadow = true; });
+car.traverse(o => { if (o.isMesh && !o.userData.ns) o.castShadow = true; });
 const G = { hp: 100, kills: 0, best: 0, combo: 0, comboT: 0, over: false, overT: 0, time: 0, spawnT: 0, hurtT: 0,
   own: { spike: 0, saw: 0, blade: 0, wheel: 0, armor: 0 } };
 try { G.best = +localStorage.getItem('zombie-best') || 0; } catch (_) { /* abaikan */ }
@@ -14,6 +14,7 @@ const ITEMS = {
   wheel: { n: 'Bilah roda', d: 'sabit berputar di keempat roda', c: '#a26ad8' },
   armor: { n: 'Pelat baja', d: 'serangan zombie hanya separuh sakitnya', c: '#8a9aa2' },
   repair: { n: 'Perbaikan', d: '+35 nyawa mobil', c: '#43a84a' },
+  bomb: { n: 'Bom', d: 'langsung meledak, zombie di sekitar hancur', c: '#d8352a' },
 };
 function equip(k, on) {
   G.own[k] = on ? 1 : 0;
@@ -32,6 +33,7 @@ const icon = (type) => ctex(16, 16, g => {
   else if (type === 'saw') { for (let a = 0; a < 8; a++) px(7 + Math.round(Math.cos(a * 0.785) * 5), 7 + Math.round(Math.sin(a * 0.785) * 5), 2, 2); px(6, 6, 4, 4); }
   else if (type === 'blade') { for (let i = 0; i < 10; i++) px(3 + i, 12 - i, 2, 2); px(2, 12, 3, 2); }
   else if (type === 'wheel') { for (let a = 0; a < 12; a++) px(7 + Math.round(Math.cos(a * 0.52) * 4), 7 + Math.round(Math.sin(a * 0.52) * 4), 2, 2); px(7, 1, 2, 3); px(7, 12, 2, 3); px(1, 7, 3, 2); px(12, 7, 3, 2); }
+  else if (type === 'bomb') { g.fillStyle = '#1a1a1a'; px(4, 6, 8, 8); px(3, 7, 10, 6); px(5, 5, 6, 10); g.fillStyle = '#ffffff'; px(6, 7, 2, 2); g.fillStyle = '#c8a060'; px(9, 3, 1, 3); px(10, 2, 2, 1); g.fillStyle = '#ffe14a'; px(12, 1, 2, 2); }
   else if (type === 'armor') { px(3, 3, 10, 6); px(4, 9, 8, 2); px(6, 11, 4, 2); g.fillStyle = ITEMS.armor.c; px(7, 4, 2, 7); }
 });
 const ICONMAT = {}; for (const k in ITEMS) ICONMAT[k] = new THREE.MeshBasicMaterial({ map: icon(k) });
@@ -48,6 +50,7 @@ function addItem(type, x, z, pop) {
 }
 function lootType() {
   const miss = WEAPONS.filter(k => !G.own[k]);
+  if (rnd() < 0.18) return 'bomb';
   if (miss.length && (G.hp > 55 || rnd() < 0.6)) return pick(miss);
   return 'repair';
 }
@@ -181,6 +184,7 @@ function zWorld() {
   items.forEach(i => itemsG.remove(i.g)); items = [];
   const spots = LAYOUT.filter(L => L.type === 'ruins' || L.type === 'tower' || L.type === 'watch');
   const bag = [...WEAPONS, ...WEAPONS, 'repair', 'repair', 'repair'];
+  for (let i = 0, n = 0; i < 200 && n < 10; i++) { const x = R(-LIM + 8, LIM - 8), z = R(-LIM + 8, LIM - 8); if (okSpot(x, z) && Math.hypot(x - S.x, z - S.z) > 20) { addItem('bomb', x, z); n++; } }
   spots.forEach((L, k) => { const a = R(0, 6.28), x = L.x + Math.cos(a) * (L.size + 1.5), z = L.z + Math.sin(a) * (L.size + 1.5); addItem(bag[k % bag.length], x, z); });
   // zombie awal tersebar di seluruh map
   Z.forEach(o => o.on = false);
@@ -410,11 +414,21 @@ function updateZ(dt, t) {
     it.ic.scale.setScalar(0.3 + 0.7 * it.t);
     if (!G.over && Math.hypot(S.x - it.x, S.z - it.z) < 2.3 && S.y - it.y < 2.5) {
       let type = it.type;
+      if (type === 'bomb') { itemsG.remove(it.g); items.splice(k, 1); explode(it.x, it.z); continue; }
       if (type !== 'repair' && G.own[type]) type = 'repair';
       if (type === 'repair') { G.hp = Math.min(100, G.hp + 35); say(`🔧 ${ITEMS.repair.n}: ${ITEMS.repair.d}`); }
       else { equip(type, 1); say(`Dapat ${ITEMS[type].n}: ${ITEMS[type].d}`); }
       puff(it.x, it.y + 1, it.z, 2, 10, 1.5, ITEMS[it.type].c, 0.6); SFX.pick(type);
       itemsG.remove(it.g); items.splice(k, 1);
+    }
+  }
+  // bom baru muncul acak di sekitar pemain
+  G.bombT = (G.bombT || 20) - dt;
+  if (G.bombT <= 0 && !G.over) {
+    G.bombT = R(18, 32);
+    if (items.filter(i => i.type === 'bomb').length < 8) for (let k = 0; k < 10; k++) {
+      const a = R(-3.14, 3.14), r = R(25, 50), x = S.x + Math.sin(a) * r, z = S.z + Math.cos(a) * r;
+      if (okSpot(x, z)) { addItem('bomb', x, z, true); break; }
     }
   }
   // asap kalau mobil rusak berat

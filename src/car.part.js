@@ -197,6 +197,7 @@ function policeM() {
   bp(1.35, 0.08, 0.32, POL.black, 0, 1.78, -0.15);
   bp(0.55, 0.16, 0.28, POL.red, 0.36, 1.89, -0.15); bp(0.55, 0.16, 0.28, POL.blue, -0.36, 1.89, -0.15);
   bp(0.14, 0.12, 0.26, C.chrome, 0, 1.88, -0.15);
+  for (const x of [-0.6, 0.6]) bp(0.13, 0.1, 0.05, C.head, x, 1.86, 0.03);     // lampu sorot atap
   // tameng dorong (push bar) di depan
   bp(1.4, 0.1, 0.1, C.pipe, 0, 0.7, 2.32); bp(1.4, 0.1, 0.1, C.pipe, 0, 1.06, 2.32);
   for (const x of [-0.6, 0.6]) bp(0.1, 0.5, 0.1, C.pipe, x, 0.88, 2.32);
@@ -243,7 +244,7 @@ function buildCar(key) {
   buildWeapons(CM);
   const [wx, wz] = CM.wheels;
   WHEELS.forEach((p, i) => { p[0] = i % 2 ? -wx : wx; p[1] = i < 2 ? wz : -wz; wheels[i].x = p[0]; wheels[i].z = p[1]; wheels[i].piv.position.set(p[0], WR, p[1]); wheels[i].rimM.color.set(CM.rim); });
-  car.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  car.traverse(o => { if (o.isMesh && !o.userData.ns) { o.castShadow = true; o.receiveShadow = true; } });
 }
 function setWeapon(k, on) { WON[k] = on ? 1 : 0; if (k === 'wheel') W.wheel.forEach(g => g.visible = !!on); else W[k].visible = !!on; }
 buildCar(CK);

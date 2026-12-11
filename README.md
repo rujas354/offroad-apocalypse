@@ -21,6 +21,7 @@ At night the headlights switch on by themselves.
 Zombies take **2–3 hits**: walkers and runners take 2, big brutes take 3. Each hit throws them through the air, and they get back up.
 Weapons and higher speed hit harder, and running over a zombie lying on the ground also counts as a hit.
 The **fire ring** sprays a circle of flame around the car that knocks zombies back and sets them burning.
+Red **bombs** 💣 lie around the map and sometimes drop from crates. They blow up as soon as you pick them up and destroy every zombie nearby.
 The **Police car** has a siren and red/blue flashing lights that light up the area, but the noise draws zombies from far away.
 Drive slowly into zombies and they grab your car, so speed up or drift to throw them off.
 

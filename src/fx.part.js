@@ -1,10 +1,10 @@
 // ================= partikel debu (lebih pekat) & bekas ban =================
 const DUSTN = 900;
-const dust = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lam('#ffffff'), DUSTN);
+const dust = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lam('#ffffff', { transparent: true, opacity: 0.42, depthWrite: false }), DUSTN);
 for (let i = 0; i < DUSTN; i++) dust.setColorAt(i, col.set('#d8c49a'));
 const dp = Array.from({ length: DUSTN }, () => ({ x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, life: 1, max: 1, s: 0.3 }));
 let dustI = 0;
-dust.frustumCulled = false; dust.castShadow = true; scene.add(dust);
+dust.frustumCulled = false; dust.renderOrder = 3; scene.add(dust);
 function puff(x, y, z, spread, n, up = 1, color = T.dust, big = 1) {
   for (let i = 0; i < n; i++) {
     const p = dp[dustI = (dustI + 1) % DUSTN];

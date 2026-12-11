@@ -111,7 +111,7 @@ const SFX = (() => {
       set(wind.g.gain, windy * (0.6 + 0.4 * Math.sin(performance.now() / 2300)), 0.6);
       set(rain.g.gain, T.weather === 'rain' ? 0.07 : 0, 0.5);
       set(horde.g.gain, over ? 0 : Math.min(0.16, hordeN * 0.012), 0.4);
-      set(siren.g.gain, SIREN.on && !over ? 0.05 : 0, 0.06);
+      set(siren.g.gain, SIREN.on && !over ? 0.08 : 0, 0.06);
     },
     kill(sp, sharp) {
       if (!gate('kill', 0.04)) return;
@@ -150,6 +150,10 @@ const SFX = (() => {
     // semburan api: whoosh menyapu + gemuruh rendah + derak
     fire() { burst(1.1, 'bandpass', 300, 0.7, 0.8, 2400); burst(1.8, 'lowpass', 500, 0.55, 0.6, 120, 0.05); tone(70, 38, 1.2, 'sawtooth', 0.18);
       for (let i = 0; i < 18; i++) burst(0.03, 'highpass', rr(2500, 5000), rr(0.08, 0.2), 1, 0, 0.2 + Math.random() * 2.2); },
+    // ledakan bom: dentum dalam + retakan + gemuruh panjang + dering
+    bomb() { tone(120, 26, 1.6, 'sine', 0.9); burst(0.5, 'lowpass', 1800, 0.9, 0.7, 90); burst(2.4, 'lowpass', 420, 0.6, 0.6, 60, 0.08);
+      burst(0.12, 'highpass', 3000, 0.45, 0.6); tone(2400, 2350, 1.2, 'sine', 0.025, 0.1);
+      for (let i = 0; i < 14; i++) burst(0.04, 'bandpass', rr(1500, 4000), rr(0.1, 0.25), 2, 0, 0.3 + Math.random() * 1.5); },
     whoop(on) { tone(on ? 500 : 1300, on ? 1300 : 450, 0.35, 'square', 0.06); },
     ready() { tone(880, 880, 0.12, 'triangle', 0.14); tone(1320, 1320, 0.2, 'triangle', 0.12, 0.08); burst(0.25, 'bandpass', 1200, 0.1, 1, 3000, 0.02); },
     // zombie tertabrak tapi belum mati: dentum daging + erang
