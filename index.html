@@ -13,7 +13,7 @@ VOICE: seru, cerah, minim gangguan: layar milik permainan
 IDEA: dasbor reli kecil yang tertempel di sudut jendela
 PICTURE: scene game itu sendiri, memenuhi layar
 COLOUR and TYPE: hijau rumput, kayu cokelat, kuning emas untuk angka; Pixelify Sans
-LAYOUT: speedometer kiri atas, gir kanan atas, joystick kiri bawah, drift kanan bawah
+LAYOUT: speedometer kiri atas, gir kanan atas, gas/rem/drift/boost kiri bawah, belok/auto/api/klakson kanan bawah
 */
 :root{color-scheme:light;--wood:#4a2f1e;--wood2:#6b4429;--cream:#f7f2e6;--ink:#2a1a10;--acc:#e2672e;--gold:#f3d36b;
   --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
@@ -54,27 +54,43 @@ output{flex:0 0 40px;text-align:right;font-size:14px}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
 .check input{width:22px;height:22px;accent-color:var(--gold);flex:none}
 /* kontrol sentuh */
-#joy{position:fixed;left:0;top:0;bottom:0;width:55%;display:none;touch-action:none}
-#jbase{position:fixed;left:0;top:0;width:110px;height:110px;border-radius:50%;border:3px solid rgba(42,26,16,.7);background:rgba(247,242,230,.22);pointer-events:none}
-#jknob{position:absolute;left:31px;top:31px;width:42px;height:42px;border-radius:50%;background:var(--gold);border:3px solid var(--ink)}
-.jhint{position:fixed;left:calc(24px + var(--sl));bottom:calc(20px + var(--sb));font-size:13px;opacity:.85;pointer-events:none;text-shadow:0 1px 0 #2a1a10}
-.tbtn{position:fixed;display:none;flex-direction:column;gap:10px;right:calc(18px + var(--sr));bottom:calc(18px + var(--sb))}
-.tbtn button{width:78px;height:78px;border-radius:50%;font-size:17px;opacity:.93}
-.tbtn #sirenbtn{width:58px;height:58px;font-size:24px;align-self:flex-end;padding:0}
-.tbtn #sirenbtn[hidden]{display:none}
-.tbtn #sirenbtn[aria-pressed=true]{background:#2a4bd0;animation:sir .45s steps(2) infinite}
-@keyframes sir{50%{background:#d02a2a}}
-.tbtn button[data-k=brake]{width:58px;height:58px;font-size:13px;align-self:flex-end;padding:0}
+.ctl{position:fixed;display:none;gap:10px;bottom:calc(16px + var(--sb));z-index:4;touch-action:none;user-select:none;-webkit-user-select:none}
+.ctl-l{left:calc(16px + var(--sl));grid-template-areas:"gas drift ." "gas brake boost";grid-template-columns:84px 64px 62px;align-items:end}
+.ctl-r{right:calc(16px + var(--sr));grid-template-areas:". horn fire" "auto left right";grid-template-columns:62px 84px 84px;align-items:end;justify-items:center}
+.ctl button{touch-action:none;padding:0;opacity:.92;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.ctl button small{font-size:11px;opacity:.85;margin-top:2px}
+.ctl .big{width:84px;height:84px;border-radius:18px;font-size:30px}
+.ctl .sm{width:62px;height:62px;border-radius:50%;font-size:14px}
+.ctl button[aria-pressed=true]{filter:brightness(1.25);transform:translateY(2px)}
+.ctl [data-k=gas]{grid-area:gas;height:150px;background:#3d7a3a;color:#eaffd8}
+.ctl [data-k=brake]{grid-area:brake;width:64px;height:70px;border-radius:16px;font-size:24px;background:#7c2a1e;color:#ffe0d6}
+.ctl [data-k=hb]{grid-area:drift;height:70px;width:64px;border-radius:16px;font-size:13px}
+#boostbtn{grid-area:boost;position:relative;overflow:hidden;font-size:22px;background:#264a8a;color:#e6f0ff}
+#boostbtn .nf{position:absolute;left:0;right:0;bottom:0;height:100%;pointer-events:none;display:flex;align-items:flex-end}
+#boostbtn .nf i{display:block;width:100%;background:rgba(90,190,255,.45)}
+#boostbtn.on{background:#3a8ae0;box-shadow:0 0 18px #5ab8ff}
+.ctl [data-k=left]{grid-area:left}.ctl [data-k=right]{grid-area:right}
+.ctl [data-k=horn]{grid-area:horn;font-size:24px}
+#autobtn{grid-area:auto;font-size:13px;font-weight:700}
+#autobtn[aria-pressed=true]{background:var(--gold);color:var(--ink);filter:none;transform:none}
+.ctl #firebtn{grid-area:fire;width:80px;height:80px;border-radius:50%;align-self:center}
+#shtag{position:fixed;left:0;top:0;z-index:2;pointer-events:none;text-align:center;font-size:12px;color:#fff6e0;text-shadow:0 1px 0 #000,0 0 4px #000;white-space:nowrap}
+#shtag .tn{font-size:13px;color:var(--gold);letter-spacing:1px}
+#shtag .tb{width:96px;height:8px;margin:2px auto;background:#2a1e18;border:1px solid #000;position:relative}
+#shtag .tb i{position:absolute;left:0;top:0;bottom:0;background:#5ad04a}
+#shtag #tagtx{font-size:11px}
+#shtag #taginfo{font-size:11px;background:rgba(42,26,16,.65);padding:1px 6px;border-radius:4px;margin-top:2px}
+#shtag.alarm .tn{color:#ff5a3a;animation:shal .5s steps(2) infinite}
 #rotate{position:fixed;inset:0;z-index:9;background:#2a1a10;display:none;place-items:center;text-align:center;padding:24px}
 #rotate .ph{width:54px;height:90px;border:4px solid var(--gold);border-radius:8px;margin:0 auto 18px;animation:turn 1.8s ease-in-out infinite}
 @keyframes turn{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
 #rotate p{margin:0 0 16px;font-size:20px}
 .dash .top{display:flex;align-items:baseline;gap:14px}
-.tbtn button[data-k=fire]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.05;font-size:14px;background:#c4461d;color:#fff3d6;position:relative;overflow:hidden}
-.tbtn button[data-k=fire] .fi{font-size:24px}
-.tbtn button[data-k=fire].cool{background:#4a3a32;color:#d8c8b0}
-.tbtn button[data-k=fire].cool .fi{filter:grayscale(1);opacity:.6}
-.tbtn button[data-k=fire].ready{animation:fready .9s ease-out}
+#firebtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.05;font-size:14px;background:#c4461d;color:#fff3d6;position:relative;overflow:hidden}
+#firebtn .fi{font-size:24px}
+#firebtn.cool{background:#4a3a32;color:#d8c8b0}
+#firebtn.cool .fi{filter:grayscale(1);opacity:.6}
+#firebtn.ready{animation:fready .9s ease-out}
 @keyframes fready{0%{box-shadow:0 0 0 0 #ffb02e}100%{box-shadow:0 0 0 22px #ffb02e00}}
 .dash .fire{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:12px;white-space:nowrap}
 .dash .fbar{width:70px;height:8px;background:#2a1e18;border:1px solid #000;position:relative}
@@ -115,13 +131,20 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
 @media (max-height:480px){#mini{width:96px;height:96px;top:calc(170px + var(--st))}}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:22px;background:#8d8a6a;z-index:10}
 @media (pointer:coarse){
-  #shpanel{top:calc(8px + var(--st));right:calc(118px + var(--sr));width:180px;padding:4px 10px 6px}
-  #buildpanel{top:calc(140px + var(--st));right:calc(118px + var(--sr));width:180px}
+  #shpanel{top:calc(8px + var(--st));right:calc(136px + var(--sr));width:176px;padding:4px 10px 6px}
 
-  #joy{display:block}.tbtn{display:flex}
+  .ctl{display:grid}
+  #mini{top:calc(64px + var(--st));left:auto;right:calc(12px + var(--sr));width:112px;height:112px}
+  #buildpanel{top:auto;bottom:calc(16px + var(--sb));left:50%;right:auto;transform:translateX(-50%);width:200px}
   .keys{display:none}
 }
-@media (pointer:fine){.jhint{display:none}}
+@media (pointer:coarse) and (max-height:520px){
+  .dash{padding:4px 10px 6px}.dash .name,.dash .best,.dash .fire{display:none}.dash .big{font-size:28px}
+  .slot{width:22px;height:22px}.slot canvas{width:16px;height:16px}
+  #shpanel .shrow{font-size:11px}
+  .ctl .big{width:74px;height:74px}.ctl [data-k=gas]{height:134px}.ctl-r{grid-template-columns:58px 74px 74px}.ctl-l{grid-template-columns:74px 60px 58px}
+  .ctl .sm{width:56px;height:56px}.ctl #firebtn{width:70px;height:70px}
+}
 @media (pointer:coarse) and (orientation:portrait){ body:not(.portrait-ok) #rotate{display:grid} }
 @media (prefers-reduced-motion:reduce){#rotate .ph{animation:none}}
 </style>
@@ -137,7 +160,8 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
   <div class="hp" role="meter" aria-label="Nyawa mobil" aria-valuemin="0" aria-valuemax="100"><div id="hpbar"></div><span id="hptx">100</span></div>
   <div class="slots" id="slots" aria-label="Senjata terpasang"></div>
   <div class="best">Rekor <span id="bestk">0</span> zombie</div>
-  <div class="fire" id="firehud" aria-label="Skill api"><span class="fbar"><i id="firefill"></i></span><span id="firetx">🔥 SIAP [H]</span></div>
+  <div class="fire" id="firehud" aria-label="Skill api"><span class="fbar"><i id="firefill"></i></span><span id="firetx">🔥 SIAP [F]</span></div>
+  <div class="fire"><span class="fbar"><i id="dnitro" style="background:#5ab8ff"></i></span><span>⚡ Boost [Shift]</span></div>
 </div>
 <div class="panel" id="shpanel" aria-label="Status shelter">
   <div class="shname">🏠 Shelter</div>
@@ -150,6 +174,7 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
   <div class="shname">🔨 Bangun · gudang <b id="stock">0</b> 🪵</div>
   <button id="btower">🗼 Menara</button>
   <button id="bwall">🧱 Tembok</button>
+  <button id="btrap">🪤 Ranjau</button>
 </div>
 <div class="stack" id="topstack">
   <div class="pop" id="killpop" hidden></div>
@@ -220,21 +245,26 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
   <label class="check"><input type="checkbox" id="autogas"> Gas otomatis</label>
   <button id="rs">Kembalikan mobil ke lintasan</button>
   <div class="keys">
-    <b>↑</b> maju · <b>↓</b> rem / mundur · <b>← →</b> belok<br>
-    <b>Spasi</b> drift · <b>R</b> kembali ke lintasan<br>
-    Tabrak zombie untuk membasmi. Hancurkan <b>peti hijau</b> untuk dapat senjata.<br>
-    <b>Q / E</b> putar kamera · <b>scroll</b> zoom · <b>M</b> suara · <b>H / F</b> semburan api (isi ulang 15 dtk) · <b>V</b> sirene (mobil Polisi)<br>Tabrak pohon untuk kayu · <b>B</b> bangun menara · <b>U</b> upgrade tembok (dekat shelter)
+    <b>↑</b> maju · <b>↓</b> rem / mundur · <b>← →</b> belok · <b>Spasi</b> drift · <b>Shift</b> boost<br>
+    <b>F</b> semburan api · <b>H</b> klakson (memancing zombie ke arahmu) · <b>R</b> kembali ke lintasan<br>
+    <b>Q / E</b> putar kamera · <b>scroll</b> zoom · <b>M</b> suara<br>
+    Tabrak pohon untuk kayu, setor di gerbang shelter · <b>B</b> menara · <b>U</b> tembok · <b>T</b> ranjau
   </div>
 </div>
 
-<div id="joy" aria-label="Joystick setir: geser kiri atau kanan, tarik ke bawah untuk rem"></div>
-<div id="jbase" hidden><div id="jknob"></div></div>
-<div class="jhint">Sentuh &amp; geser di sini untuk setir</div>
-<div class="tbtn">
-  <button data-k="fire" id="firebtn" aria-label="Semburan api melingkar"><span class="fi" aria-hidden="true">🔥</span><span id="firecd">Api</span></button>
-  <button id="sirenbtn" aria-label="Sirene polisi" aria-pressed="false" hidden>🚨</button>
-  <button data-k="brake" aria-label="Rem atau mundur">Rem</button>
+<div id="shtag" hidden><div class="tn">🏠 SHELTER</div><div class="tb"><i id="taghp"></i></div><div id="tagtx">100/100</div><div id="taginfo"></div></div>
+<div class="ctl ctl-l" aria-label="Kontrol kiri">
+  <button data-k="boost" id="boostbtn" class="sm" aria-label="Speed boost"><span class="nf"><i id="nitrofill"></i></span>⚡</button>
   <button data-k="hb" aria-label="Drift">Drift</button>
+  <button data-k="gas" class="big" aria-label="Gas maju">▲<small>Gas</small></button>
+  <button data-k="brake" aria-label="Rem atau mundur">▼<small>Rem</small></button>
+</div>
+<div class="ctl ctl-r" aria-label="Kontrol kanan">
+  <button data-k="horn" class="sm" aria-label="Klakson: pancing zombie">📯</button>
+  <button id="autobtn" class="sm" aria-pressed="false" aria-label="Gas otomatis">AUTO</button>
+  <button data-k="fire" id="firebtn" aria-label="Semburan api melingkar"><span class="fi" aria-hidden="true">🔥</span><span id="firecd">Api</span></button>
+  <button data-k="left" class="big" aria-label="Belok kiri">◀</button>
+  <button data-k="right" class="big" aria-label="Belok kanan">▶</button>
 </div>
 
 <div id="rotate">

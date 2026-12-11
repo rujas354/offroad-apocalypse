@@ -14,9 +14,10 @@ const GRAV = 15; // lebih ringan → lompatan melayang lebih lama dan natural
 const wpos = (lx, lz) => { const c = Math.cos(S.hd), s = Math.sin(S.hd); return [S.x + lx * c + lz * s, S.z - lx * s + lz * c]; };
 function collide() {
   const RAD = 1.3, sp = Math.hypot(S.vx, S.vz);
-  const hit = (nx, nz, pen) => {
+  const hit = (nx, nz, pen, soft) => {
     S.x += nx * pen; S.z += nz * pen;
     const vn = S.vx * nx + S.vz * nz;
+    if (soft) { if (vn < 0) { S.vx -= vn * nx; S.vz -= vn * nz; if (vn < -9) { SFX.crash(-vn * 0.6); S.shake = Math.min(0.5, -vn / 24); } } return; } // meluncur mulus menyusuri pagar/tebing
     if (vn < 0) { S.vx -= 1.25 * vn * nx; S.vz -= 1.25 * vn * nz; if (vn < -5) { SFX.crash(-vn); S.shake = Math.min(1, -vn / 14); S.suspV -= 1.2; } }
   };
   for (const t of treesA) {
@@ -53,7 +54,7 @@ function collide() {
   }
   for (const c of solids) {
     const dx = S.x - c.x, dz = S.z - c.z, d = Math.hypot(dx, dz), m = c.r + RAD;
-    if (d < m && d > 1e-4 && S.y < c.h) hit(dx / d, dz / d, m - d);
+    if (d < m && d > 1e-4 && S.y < c.h) hit(dx / d, dz / d, m - d, c.soft);
   }
   for (const b of blockers) {
     const qx = clamp(S.x, b.x0, b.x1), qz = clamp(S.z, b.z0, b.z1), dx = S.x - qx, dz = S.z - qz, d = Math.hypot(dx, dz);
@@ -63,6 +64,7 @@ function collide() {
   if (Math.abs(S.z) > LIM) { S.z = Math.sign(S.z) * LIM; S.vz *= -0.4; }
 }
 function updateWorld(dt, t) {
+  if (RIVM) RIVM.map.offset.x -= dt * 0.35; // arus sungai
   for (const o of debs) {
     if (o.cd > 0) o.cd -= dt;
     if (!o.fly) continue;
@@ -112,17 +114,18 @@ function updateWorld(dt, t) {
 function physics(dt) {
   const sh = Math.sin(S.hd), chd = Math.cos(S.hd);
   let vf = S.vx * sh + S.vz * chd, vl = S.vx * chd - S.vz * sh;
-  const dirt = trackW(S.x, S.z).w > 0.5, inPond = Math.hypot(S.x - P.x, S.z - P.z) < P.r;
+  const dirt = trackW(S.x, S.z).w > 0.5, inRiver = !T.ice && riverD(S.x, S.z) < 3.1 && S.y < heightAt(S.x, S.z) + 0.6, inPond = Math.hypot(S.x - P.x, S.z - P.z) < P.r || inRiver;
   const inPuddle = puddles.some(p => Math.hypot(S.x - p.x, S.z - p.z) < p.r + 0.6);
   S.steer = damp(S.steer, G.over ? 0 : clamp(K.left - K.right - K.joy, -1, 1), 10, dt);
   const gas = !G.over && (K.gas || (autoGas && !K.brake));
   if (S.grounded) {
     if (gas) vf += (vf < -0.5 ? 26 : 14 * (1 - clamp(vf / 26, 0, 1) * 0.6)) * dt;
+    if (NITRO.on && !K.brake) vf += 18 * (1 - clamp(vf / 34, 0, 1) * 0.5) * dt;
     if (K.brake && !G.over) vf -= (vf > 0.5 ? 26 : 9) * dt;
     if (!gas && !K.brake) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2.5 * dt);
     vf -= vf * (inPond && !T.ice ? 1.6 : inPuddle ? 0.8 : dirt ? 0.32 : 0.45) * dt;
     if (K.hb) vf -= vf * 0.9 * dt;
-    vf = clamp(vf, -9, 26);
+    vf = clamp(vf, -9, NITRO.on ? 34 : Math.max(26, vf - 6 * dt));
     let grip = (K.hb ? 0.9 : dirt ? 4.2 : 5.8) * T.grip;
     if (inPond) grip = T.ice ? 0.5 : 2.5;
     vl *= Math.exp(-grip * dt);

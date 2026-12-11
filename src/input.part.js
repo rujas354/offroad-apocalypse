@@ -1,48 +1,34 @@
 // ================= input =================
 const isTouch = matchMedia('(pointer: coarse)').matches;
-const K = { gas: 0, brake: 0, left: 0, right: 0, hb: 0, joy: 0, fire: 0 };
+const K = { gas: 0, brake: 0, left: 0, right: 0, hb: 0, joy: 0, fire: 0, boost: 0, horn: 0 };
 let autoGas = isTouch;
-const KEYMAP = { arrowup: 'gas', w: 'gas', arrowdown: 'brake', s: 'brake', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', ' ': 'hb', h: 'fire', f: 'fire' };
+const KEYMAP = { arrowup: 'gas', w: 'gas', arrowdown: 'brake', s: 'brake', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', ' ': 'hb', f: 'fire', h: 'horn', shift: 'boost' };
 window.__keys = K;
+const edge = k => { if (k === 'fire') K.fireQ = 1; if (k === 'horn') K.hornQ = 1; };
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input')) return;
   const k = e.key.toLowerCase();
-  if (KEYMAP[k]) { K[KEYMAP[k]] = 1; e.preventDefault(); if (KEYMAP[k] === 'fire' && !e.repeat) K.fireQ = 1; }
-  if (k === 'v' && !e.repeat) toggleSiren();
+  if (KEYMAP[k]) { K[KEYMAP[k]] = 1; e.preventDefault(); if (!e.repeat) edge(KEYMAP[k]); }
   if (k === 'q') rotate(-1); if (k === 'e') rotate(1); if (k === 'r') resetCar();
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (KEYMAP[k]) K[KEYMAP[k]] = 0; });
 addEventListener('blur', () => { for (const k in K) K[k] = 0; });
-document.querySelectorAll('[data-k]').forEach(b => {
-  const on = e => { e.preventDefault(); K[b.dataset.k] = 1; if (b.dataset.k === 'fire') K.fireQ = 1; b.setAttribute('aria-pressed', 'true'); };
-  const off = () => { K[b.dataset.k] = 0; b.setAttribute('aria-pressed', 'false'); };
-  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
-});
-
-// joystick mengambang: sentuh di mana saja di separuh kiri layar
-const joy = document.getElementById('joy'), jBase = document.getElementById('jbase'), jKnob = document.getElementById('jknob');
-let jId = null, jx = 0, jy = 0;
-const JR = 55;
 let triedLandscape = false;
 async function goLandscape() {
   if (triedLandscape) return; triedLandscape = true;
   try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('landscape'); } catch (e) { /* tidak didukung: pakai petunjuk putar HP */ }
 }
-joy.addEventListener('pointerdown', e => {
-  e.preventDefault(); goLandscape(); document.querySelector('.jhint')?.remove();
-  jId = e.pointerId; jx = e.clientX; jy = e.clientY; try { joy.setPointerCapture(e.pointerId); } catch (_) {}
-  jBase.style.transform = `translate(${jx - JR}px, ${jy - JR}px)`; jBase.hidden = false; jKnob.style.transform = 'translate(0,0)';
+// tombol sentuh ala game mobile: tiap tombol bisa ditekan bersamaan (multi-touch)
+document.querySelectorAll('[data-k]').forEach(b => {
+  const k = b.dataset.k; let ids = new Set();
+  const on = e => { e.preventDefault(); goLandscape(); ids.add(e.pointerId); try { b.setPointerCapture(e.pointerId); } catch (_) {} K[k] = 1; edge(k); b.setAttribute('aria-pressed', 'true'); };
+  const off = e => { ids.delete(e.pointerId); if (ids.size) return; K[k] = 0; b.setAttribute('aria-pressed', 'false'); };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
+  b.addEventListener('contextmenu', e => e.preventDefault());
 });
-joy.addEventListener('pointermove', e => {
-  if (e.pointerId !== jId) return;
-  let dx = e.clientX - jx, dy = e.clientY - jy; const d = Math.hypot(dx, dy);
-  if (d > JR) { dx *= JR / d; dy *= JR / d; }
-  jKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-  K.joy = clamp(dx / (JR * 0.8), -1, 1);
-  K.brake = dy > JR * 0.6 ? 1 : 0;          // tarik ke bawah = rem / mundur
-});
-const jEnd = e => { if (e.pointerId !== jId) return; jId = null; K.joy = 0; K.brake = 0; jBase.hidden = true; };
-joy.addEventListener('pointerup', jEnd); joy.addEventListener('pointercancel', jEnd);
+const autoBtn = document.getElementById('autobtn');
+const syncAuto = () => { autoBtn?.setAttribute('aria-pressed', autoGas ? 'true' : 'false'); const c = document.getElementById('autogas'); if (c) c.checked = autoGas; };
+autoBtn?.addEventListener('pointerdown', e => { e.preventDefault(); goLandscape(); autoGas = !autoGas; syncAuto(); say(autoGas ? '🅰 Gas otomatis NYALA' : '🅰 Gas otomatis mati — tahan ▲ untuk gas'); });
 document.getElementById('playanyway').onclick = () => document.body.classList.add('portrait-ok');
 
 canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1 : -1); }, { passive: false });
@@ -80,7 +66,7 @@ gear.onclick = () => setOpen(panel.hidden);
 document.getElementById('closeset').onclick = () => setOpen(false);
 addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });
 const agIn = document.getElementById('autogas');
-agIn.checked = autoGas; agIn.onchange = () => { autoGas = agIn.checked; };
+agIn.checked = autoGas; agIn.onchange = () => { autoGas = agIn.checked; syncAuto(); }; syncAuto();
 
 let MODE = 'pixel';
 const pixIn = document.getElementById('pixsize'), pixOut = document.getElementById('pixval');

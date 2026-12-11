@@ -110,7 +110,7 @@ function updateLight(dt) {
 const FIRE = { cd: 0, CD: 15, t: -1, R: 9, hit: new Set(), ready: true };
 function fireSkill() {
   if (FIRE.cd > 0 || FIRE.t >= 0 || G.over) return false;
-  FIRE.cd = FIRE.CD; FIRE.t = 0; FIRE.hit = new Set(); FIRE.ready = false; FIRE.marked = false;
+  FIRE.CD = nearGate(S.x, S.z) ? 8 : 15; FIRE.cd = FIRE.CD; FIRE.t = 0; FIRE.hit = new Set(); FIRE.ready = false; FIRE.marked = false;
   S.shake = Math.max(S.shake, 0.6); SFX.fire();
   for (let k = 0; k < 40; k++) { const a = R(0, 6.28); glowP(S.x + Math.cos(a) * 1.4, S.y + 0.9, S.z + Math.sin(a) * 1.4, Math.cos(a) * R(10, 14), R(0.5, 2), Math.sin(a) * R(10, 14), R(0.4, 0.7), R(0.5, 0.75), 0); }
   return true;
@@ -155,7 +155,7 @@ function syncFireHud() {
   fireLast = key;
   fireBtn.classList.toggle('cool', cd > 0); fireHud.classList.toggle('cool', cd > 0);
   fireCdEl.textContent = cd > 0 ? cd + 's' : 'Api';
-  fireTx.textContent = cd > 0 ? `🔥 ${cd} dtk` : '🔥 SIAP [H]';
+  fireTx.textContent = cd > 0 ? `🔥 ${cd} dtk` : '🔥 SIAP [F]';
   fireBtn.setAttribute('aria-label', cd > 0 ? `Semburan api: siap dalam ${cd} detik` : 'Semburan api melingkar: siap');
   if (wasCool && cd === 0) { fireBtn.classList.remove('ready'); void fireBtn.offsetWidth; fireBtn.classList.add('ready'); say('🔥 Semburan api siap!'); }
 }
@@ -180,35 +180,56 @@ timeBtns.forEach(b => b.onclick = () => {
   say(`Waktu: ${b.textContent}`);
 });
 syncTime();
-function updateFx2(dt) { updateRings(dt); updateBoom(dt); updateSiren(dt); updateLight(dt); updateFire(dt); updateGlow(dt); exhaust(dt); syncFireHud(); }
+function updateFx2(dt) { updateRings(dt); updateBoom(dt); updateSiren(dt); updateHorn(dt); updateNitro(dt); updateLight(dt); updateFire(dt); updateGlow(dt); exhaust(dt); syncFireHud(); }
 window.__fire = FIRE; window.__time = TIME; window.__fireSkill = fireSkill;
 
-// ---------- sirene mobil polisi ----------
-const sirenBtn = document.getElementById('sirenbtn');
+// ---------- lampu rotator mobil polisi: selalu berkedip, tanpa suara ----------
 const RED = new THREE.Color('#ff2a2a'), BLUE = new THREE.Color('#2a6bff'), DIM_R = new THREE.Color('#4a3434'), DIM_B = new THREE.Color('#343a4a');
-function toggleSiren(force) {
-  if (!CM.police) { say('🚨 Sirene hanya ada di mobil Polisi (pilih di ⚙)'); return; }
-  SIREN.on = force !== undefined ? force : !SIREN.on; SFX.whoop(SIREN.on);
-  say(SIREN.on ? '🚨 Sirene nyala: zombie berdatangan!' : 'Sirene mati');
-}
-function syncSirenUi() {
-  sirenBtn.hidden = !CM.police;
-  sirenBtn.setAttribute('aria-pressed', SIREN.on ? 'true' : 'false');
-}
 function updateSiren(dt) {
-  if (G.over) SIREN.on = false;
-  syncSirenUi();
+  SIREN.on = !!CM.police && !G.over;
   if (!SIREN.on) { SIREN.red.color.copy(CM.police ? DIM_R : RED); SIREN.blue.color.copy(CM.police ? DIM_B : BLUE); sirenL.intensity = 0; return; }
   SIREN.t += dt;
-  // pola kedip: merah-merah, biru-biru
   const ph = (SIREN.t * 2.2) % 1, redOn = ph < 0.5 && (ph * 8 % 2) < 1.3, blueOn = ph >= 0.5 && ((ph - 0.5) * 8 % 2) < 1.3;
   SIREN.red.color.copy(redOn ? RED : DIM_R); SIREN.blue.color.copy(blueOn ? BLUE : DIM_B);
   sirenL.color.copy(redOn ? RED : BLUE); sirenL.intensity = (redOn || blueOn ? 1 : 0.15) * (14 + 26 * TIME.night);
-  // sirene memancing zombie dari jauh
-  if ((SIREN.lureT = (SIREN.lureT || 0) - dt) <= 0) { SIREN.lureT = 1; for (const o of Z) if (o.on && o.st === 0 && Math.hypot(o.x - S.x, o.z - S.z) < 70) o.lure = 3; }
 }
-sirenBtn.addEventListener('click', () => toggleSiren());
 window.__siren = SIREN;
+
+// ---------- klakson: memancing zombie mendekat ----------
+const HORN = { cd: 0 };
+function honk() {
+  if (G.over || HORN.cd > 0) return; HORN.cd = 0.8; SFX.horn();
+  let n = 0;
+  for (const o of Z) if (o.on && (o.st === 0 || o.st === 3) && Math.hypot(o.x - S.x, o.z - S.z) < 45) { o.lure = 5; o.sh = 0; o.atk = 0; n++; }
+  impactRing(S.x, S.y + 0.4, S.z, '#ffe7a8', 3); impactRing(S.x, S.y + 0.4, S.z, '#ffd23a', 1.6);
+  if (n && !HORN.said) { HORN.said = 1; say(`📯 Klakson! ${n} zombie mengejarmu — tarik mereka menjauhi pagar`); }
+}
+function updateHorn(dt) { HORN.cd = Math.max(0, HORN.cd - dt); if (K.hornQ) { K.hornQ = 0; honk(); } }
+
+// ---------- speed boost (nitro) ----------
+const NITRO = { v: 1, on: false, t: 0 };
+const nitroFill = document.getElementById('nitrofill'), boostBtn = document.getElementById('boostbtn'), dashNitro = document.getElementById('dnitro');
+function updateNitro(dt) {
+  const want = K.boost && !G.over && NITRO.v > 0.02 && S.grounded;
+  if (want && !NITRO.on) { SFX.boost(); NITRO.t = 0; }
+  NITRO.on = want && (NITRO.on || NITRO.v > 0.12);
+  NITRO.v = clamp(NITRO.v + (NITRO.on ? -0.35 : 0.12) * dt, 0, 1);
+  if (NITRO.on) {
+    NITRO.t -= dt;
+    if (NITRO.t <= 0) {
+      NITRO.t = 0.03;
+      for (const sx of [-1, 1]) {
+        const [x, z] = wpos(CM.hw * 0.45 * sx, CM.r - 0.15), bx = -Math.sin(S.hd) * 6, bz = -Math.cos(S.hd) * 6;
+        glowP(x, S.y + 0.55, z, bx + R(-0.6, 0.6), R(0.2, 1), bz + R(-0.6, 0.6), R(0.22, 0.4), R(0.15, 0.3), 0);
+        if (rnd() < 0.3) glowP(x, S.y + 0.55, z, bx * 0.6, 0.5, bz * 0.6, 0.18, 0.25, 1);
+      }
+    }
+  }
+  const pct = (NITRO.v * 100).toFixed(0) + '%';
+  if (nitroFill) nitroFill.style.height = pct; if (dashNitro) dashNitro.style.width = pct;
+  if (boostBtn) boostBtn.classList.toggle('on', NITRO.on);
+}
+window.__nitro = NITRO;
 
 // ---------- ledakan bom ----------
 const ringGeo = new THREE.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2);

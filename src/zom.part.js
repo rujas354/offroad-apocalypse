@@ -105,12 +105,14 @@ function spawnZ(x, z, runner, brute) {
   const o = Z[i];
   const type = brute ? 2 : runner ? 1 : 0, ty = ZT[type];
   Object.assign(o, { on: true, st: 0, x, z, y: heightAt(x, z), hd: R(-3.14, 3.14), sp: type === 1 ? R(3.6, 4.4) : type === 2 ? R(1.3, 1.8) : R(1.3, 2.3), s: R(ty.s[0], ty.s[1]), ph: R(0, 6),
-    t: 0, cd: 0, wa: R(-3.14, 3.14), wt: R(1, 5), ground: false, lie: 0, yell: 0, lure: 0, sh: 0, atk: 0, type, hp: ty.hp, inv: 0, burn: 0, down: 0, up: 0, lunge: 0 });
+    t: 0, cd: 0, wa: R(-3.14, 3.14), wt: R(1, 5), ground: false, lie: 0, yell: 0, lure: 0, sh: 0, atk: 0, trap: 0, type, hp: ty.hp, inv: 0, burn: 0, down: 0, up: 0, lunge: 0 });
   const skin = type === 2 ? pick(['#6f7f5c', '#7a845e', '#66735a']) : pick(SKIN), shirt = type === 2 ? pick(['#3a2a22', '#4a3a2a', '#2e2a26']) : pick(SHIRT), pants = pick(PANTS);
   [pants, pants, shirt, skin, skin, skin].forEach((c, k) => { zMesh[k].setColorAt(i, col.set(c)); zMesh[k].instanceColor.needsUpdate = true; });
 }
 const okSpot = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < LIM - 3 && Math.hypot(x - P.x, z - P.z) > P.r + 1 &&
-  !blockers.some(b => x > b.x0 - 0.5 && x < b.x1 + 0.5 && z > b.z0 - 0.5 && z < b.z1 + 0.5) && !solids.some(c => Math.hypot(x - c.x, z - c.z) < c.r + 0.5);
+  !blockers.some(b => x > b.x0 - 0.5 && x < b.x1 + 0.5 && z > b.z0 - 0.5 && z < b.z1 + 0.5) && !solids.some(c => Math.hypot(x - c.x, z - c.z) < c.r + 0.5) &&
+  massH(x, z) < 0.5 && riverD(x, z) > 3.5 && !inPocket(x, z);
+function inPocket(x, z) { const [a, b] = shLocal(x, z); return a < SHP.GA + 1 && a > -14 && Math.abs(b) < 11; }
 function horde(cx, cz, n) {
   const runners = G.kills > 25 ? 0.22 : G.kills > 8 ? 0.12 : 0.04, brutes = G.kills > 40 ? 0.14 : G.kills > 12 ? 0.09 : 0.05;
   for (let k = 0, tries = 0; k < n && tries < n * 4; tries++) { const x = cx + R(-3.5, 3.5), z = cz + R(-3.5, 3.5); if (okSpot(x, z)) { const u = rnd(); spawnZ(x, z, u < runners, u > 1 - brutes); k++; } }
@@ -282,7 +284,7 @@ function zHit() {
     else if (face === 'r') { imp = -vf; hit = vf < -5; }
     else { imp = Math.max(Math.abs(vl), sp * 0.6); metal = (own.blade && Math.abs(lf) < 1.5) || (own.wheel && nearWheel); hit = (own.blade && sp > 1.2 && Math.abs(lf) < 1.5) || (own.wheel && nearWheel && sp > 2) || Math.abs(vl) > 5 || sp > 13; if (metal) slow = 0.997; }
     if (hit) {
-      const dmg = 1 + (metal ? 0.5 : 0) + (imp > 15 ? 0.5 : 0) + (imp > 22 ? 0.5 : 0);
+      const dmg = o.atk || o.trap || nearGate(o.x, o.z) ? 99 : 1 + (metal ? 0.5 : 0) + (imp > 15 ? 0.5 : 0) + (imp > 22 ? 0.5 : 0);
       if (hitZ(o, nx, nz, face === 'f' ? imp * 0.25 : 2, dmg, metal)) { const k = o.type === 2 && o.st !== 2 ? 0.9 : slow; S.vx *= k; S.vz *= k; }
       continue;
     }
@@ -292,7 +294,7 @@ function zHit() {
     else if (face === 'r') o.lf = -HR - 0.28, o.ll = clamp(ll, -HW, HW);
     else o.lf = clamp(lf, -HR + 0.35, HL - 0.35), o.ll = Math.sign(ll) * (HW + 0.28);
     o.x = S.x + o.lf * sh + o.ll * ch; o.z = S.z + o.lf * ch - o.ll * sh;
-    if (o.cd <= 0 && sp < 7) { o.st = 1; o.t = 0; SFX.snarl(0); }
+    if (o.cd <= 0 && sp < 7 && !nearGate(o.x, o.z)) { o.st = 1; o.t = 0; SFX.snarl(0); }
   }
 }
 
@@ -348,12 +350,19 @@ function updateZ(dt, t) {
       }
       else { o.wt -= dt; if (o.wt < 0) { o.wa = R(-3.14, 3.14); o.wt = R(2, 6); } want = o.wa; spd = o.sp * 0.3; }
       // zombie di dekat shelter (atau gerombolan serangan) menyerbu tembok
-      o.atk = 0;
-      const sdx = SH.x - o.x, sdz = SH.z - o.z, sd = Math.hypot(sdx, sdz);
-      if (!G.over && o.burn <= 0 && (o.sh || (sd < 24 && sd < d))) {
-        want = Math.atan2(sdx, sdz); spd = o.sp * (o.sh && sd > 30 ? 1.2 : 1);
-        if (sd < SH.R + 1.0) { o.atk = 1; spd = 0; if (rnd() < dt * 0.4) SFX.knock(o.type === 2 ? 3 : 1); }
+      // hanya gelombang serangan atau zombie yang sangat dekat yang menyerbu pagar gerbang
+      o.atk = 0; o.trap = 0;
+      if (!G.over && o.burn <= 0 && o.lure <= 0 && (o.sh || Math.hypot(o.x - GX, o.z - GZ) < 16)) {
+        const st = shTarget(o.x, o.z);
+        if (o.sh || (st.d < 14 && st.d < d)) {
+          if (st.a > GA - 0.5) {
+            want = Math.atan2(st.tx - o.x, st.tz - o.z); spd = o.sp * (o.sh && st.d > 30 ? 1.2 : 1);
+            if (st.inTrap) { o.trap = 1; spd *= 0.5; }
+            if (st.atWall) { o.atk = 1; spd = 0; o.hd = Math.atan2(-SHU[0], -SHU[1]); if (rnd() < dt * 0.4) SFX.knock(o.type === 2 ? 3 : 1); }
+          } else o.sh = 0;
+        }
       }
+      if (riverD(o.x, o.z) < 3) spd *= 0.55;
       if (o.cd > 0) spd = 0;
       o.hd += clamp(angDiff(want, o.hd), -2.6 * dt, 2.6 * dt);
       o.x += Math.sin(o.hd) * spd * dt; o.z += Math.cos(o.hd) * spd * dt; o.ph += spd * dt * 4.2 + dt * 0.5;

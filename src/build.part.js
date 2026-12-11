@@ -3,8 +3,7 @@
 // KAYU & MEMBANGUN: tabrak pohon → angkut kayu → bangun menara / tembok
 // =====================================================================
 const WOOD = { car: 0, cap: 60, dep: 0 };
-const COST = { tower: 100, wall: 100 };
-const TOWER_SLOTS = [1.55, -1.55, Math.PI - 0.75, Math.PI + 0.75]; // sudut relatif terhadap gerbang
+const COST = { tower: 100, wall: 100, trap: 60 };
 
 // ---------- tumpukan batang kayu di mobil ----------
 const LOGPOS = { jeep: [2.18, -0.95], pickup: [1.02, -1.65], truck: [1.66, -1.45], police: [2.06, -0.62] };
@@ -36,47 +35,35 @@ const gateSay = (k, s) => { const n = performance.now(); if (n - (sayT[k] || 0) 
 const woodEl = document.getElementById('woodpop'); let woodT = 0;
 function woodPop(txt) { woodEl.textContent = `${txt}  (${WOOD.car}/${WOOD.cap})`; woodEl.hidden = false; clearTimeout(woodT); woodT = setTimeout(() => woodEl.hidden = true, 1300); }
 
-// ---------- menara penembak ----------
+// ---------- menara penembak (di belakang pagar) ----------
+const TOWER_SLOTS = [-5.2, 5.2, -2.0, 2.0];
 function towerAt(slot) {
-  const a = SH.gate + TOWER_SLOTS[slot], r = SH.R + 2.2, x = SH.x + Math.cos(a) * r, z = SH.z + Math.sin(a) * r, y = heightAt(x, z), H = 4.2;
+  const [x, z] = shWorld(GA - 3.4, TOWER_SLOTS[slot]), y = heightAt(x, z), H = 4.8;
   const g = new THREE.Group(), wood = MAT.wood, dw = MAT.darkWood, roof = lam('#7a8a5a'), metal = lam('#6a7078');
   for (const [px, pz] of [[0.85, 0.85], [0.85, -0.85], [-0.85, 0.85], [-0.85, -0.85]]) at(g, box(0.26, H + 1.6, 0.26, dw), px, (H + 1.6) / 2 - 0.3, pz);
-  for (const lv of [1.2, 2.6]) for (const r2 of [0, Math.PI / 2]) { const bg = new THREE.Group(); bg.rotation.y = r2; bg.position.y = lv; g.add(bg); at(bg, box(1.9, 0.12, 0.12, wood), 0, 0, 0.86); at(bg, box(1.9, 0.12, 0.12, wood), 0, 0, -0.86); }
+  for (const lv of [1.2, 2.6, 3.9]) for (const r2 of [0, Math.PI / 2]) { const bg = new THREE.Group(); bg.rotation.y = r2; bg.position.y = lv; g.add(bg); at(bg, box(1.9, 0.12, 0.12, wood), 0, 0, 0.86); at(bg, box(1.9, 0.12, 0.12, wood), 0, 0, -0.86); }
   at(g, box(2.3, 0.2, 2.3, wood), 0, H, 0);
   for (const r2 of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) { const rg = new THREE.Group(); rg.rotation.y = r2; g.add(rg); at(rg, box(2.3, 0.6, 0.1, metal), 0, H + 0.4, 1.12); }
   at(g, new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.0, 4), roof), 0, H + 2.3, 0, 0, Math.PI / 4);
-  g.position.set(x, y, z);
+  g.position.set(x, y, z); g.rotation.y = Math.atan2(SHU[0], SHU[1]);
   g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   world.add(g);
-  solids.push({ x, z, r: 1.4, h: y + H });
   return { g, x, y, z, H, t: 0, done: false };
 }
-// ---------- upgrade tembok: pelat baja (Lv2) lalu duri keluar (Lv3) ----------
+// ---------- upgrade pagar: pelat baja (Lv2) lalu tombak besi keluar (Lv3) ----------
 function wallUpgrade(lv) {
-  const g = new THREE.Group(), cx = SH.x, cz = SH.z, Rw = SH.R, metal = lam('#7a8088'), rust = lam('#8a4a26'), spike = lam('#c9ccd1');
-  for (let k = 0; k < 8; k++) {
-    if (k === 7) continue; // gerbang
-    const a0 = SH.gate + Math.PI / 8 + k * Math.PI / 4, a1 = a0 + Math.PI / 4, am = (a0 + a1) / 2;
-    const L = 2 * Rw * Math.sin(Math.PI / 8), rr = Rw * Math.cos(Math.PI / 8) + 0.3, mx = cx + Math.cos(am) * rr, mz = cz + Math.sin(am) * rr, my = heightAt(mx, mz);
-    const seg = new THREE.Group(); seg.position.set(mx, my, mz); seg.rotation.y = -am + Math.PI / 2; g.add(seg); // sumbu x lokal = arah tembok
-    if (lv === 2) {
-      for (let i = 0; i < 3; i++) at(seg, box(L / 3 - 0.06, 1.3, 0.08, i === 1 ? rust : metal), -L / 3 + i * L / 3, 0.85, 0);
-      for (let i = 0; i < 6; i++) at(seg, box(0.06, 0.06, 0.06, lam('#2f3235')), -L / 2 + 0.3 + i * (L - 0.6) / 5, 1.4, 0.06);
-    } else {
-      for (let i = 0; i < 6; i++) {
-        const x = -L / 2 + 0.35 + i * (L - 0.7) / 5;
-        at(seg, new THREE.Mesh(new THREE.ConeGeometry(0.1, 1.3, 4), spike), x, 0.6, 0.55, Math.PI / 2 - 0.5);
-        at(seg, box(0.1, 0.5, 0.1, MAT.darkWood), x, 0.25, 0.2);
-      }
-      at(seg, box(L, 0.05, 0.05, lam('#3a3c40')), 0, 0.75, 0.5);
-    }
+  const g = new THREE.Group(), metal = lam('#7a8088'), rust = lam('#8a4a26'), spike = lam('#c9ccd1'), rot = Math.atan2(SHU[0], SHU[1]);
+  for (let b = -GWD - 0.4; b <= GWD + 0.4; b += lv === 2 ? 1.4 : 0.9) {
+    const [x, z] = shWorld(GA + 0.32, b), y = heightAt(x, z), seg = new THREE.Group(); seg.position.set(x, y, z); seg.rotation.y = rot; g.add(seg);
+    if (lv === 2) { at(seg, box(1.36, 1.6, 0.08, Math.round(b * 3) % 3 ? metal : rust), 0, 1.0, 0); at(seg, box(0.06, 0.06, 0.06, lam('#2f3235')), 0.5, 1.7, 0.06); at(seg, box(0.06, 0.06, 0.06, lam('#2f3235')), -0.5, 1.7, 0.06); }
+    else { at(seg, new THREE.Mesh(new THREE.ConeGeometry(0.09, 1.4, 4), spike), 0, 1.1, 0.55, Math.PI / 2 - 0.35); at(seg, new THREE.Mesh(new THREE.ConeGeometry(0.08, 1.1, 4), spike), 0, 0.5, 0.45, Math.PI / 2 - 0.15); }
   }
   bake(g);
-  for (let k = 0; k < 16; k++) { const a = k / 16 * 6.28; puff(cx + Math.cos(a) * Rw, SH.y + 1, cz + Math.sin(a) * Rw, 1.5, 2, 1, '#8a8682', 0.8); }
+  for (let b = -GWD; b <= GWD; b += 1.5) { const [x, z] = shWorld(GA + 0.8, b); puff(x, SH.y + 1, z, 1.2, 2, 1, '#8a8682', 0.8); }
 }
 
 // ---------- panel bangun (muncul di dekat shelter) ----------
-const buildEl = document.getElementById('buildpanel'), btnTower = document.getElementById('btower'), btnWall = document.getElementById('bwall'), stockEl = document.getElementById('stock');
+const buildEl = document.getElementById('buildpanel'), btnTower = document.getElementById('btower'), btnWall = document.getElementById('bwall'), btnTrap = document.getElementById('btrap'), stockEl = document.getElementById('stock');
 function buildTower() {
   if (SH.wood < COST.tower) { say(`🪵 Kurang kayu: butuh ${COST.tower}, gudang ${SH.wood}`); return; }
   const slot = SH.towers.length; if (slot >= TOWER_SLOTS.length) { say('🗼 Semua slot menara sudah terbangun'); return; }
@@ -89,15 +76,21 @@ function upgradeWall() {
   wallUpgrade(SH.wallLv); SFX.build(); S.shake = Math.max(S.shake, 0.3);
   say(SH.wallLv === 2 ? '🧱 Tembok dilapisi pelat baja! Nyawa maks 150' : '🧱 Duri pertahanan terpasang! Nyawa maks 200'); syncBuild(true);
 }
-btnTower.onclick = buildTower; btnWall.onclick = upgradeWall;
+function upgradeTrap() {
+  if (SH.trapLv >= 3) { say('🪤 Ranjau sudah level maksimal'); return; }
+  if (SH.wood < COST.trap) { say(`🪵 Kurang kayu: butuh ${COST.trap}, gudang ${SH.wood}`); return; }
+  SH.wood -= COST.trap; SH.trapLv++; buildTraps(SH.trapLv); SFX.build();
+  say(SH.trapLv === 2 ? '🪤 Ranjau diperkuat: ujung besi & kawat' : '🪤 Ranjau dua lapis! Zombie di depan pagar cepat tumbang'); syncBuild(true);
+}
+btnTower.onclick = buildTower; btnWall.onclick = upgradeWall; btnTrap.onclick = upgradeTrap;
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input') || buildEl.hidden) return;
-  const k = e.key.toLowerCase(); if (k === 'b') buildTower(); if (k === 'u') upgradeWall();
+  const k = e.key.toLowerCase(); if (k === 'b') buildTower(); if (k === 'u') upgradeWall(); if (k === 't') upgradeTrap();
 });
 let bLast = '';
 function syncBuild(force) {
-  const near = !G.over && Math.hypot(SH.x - S.x, SH.z - S.z) < SH.R + 12;
-  const key = `${near}|${SH.wood}|${SH.towers.length}|${SH.wallLv}`;
+  const near = !G.over && Math.hypot(DROP[0] - S.x, DROP[1] - S.z) < 14;
+  const key = `${near}|${SH.wood}|${SH.towers.length}|${SH.wallLv}|${SH.trapLv}`;
   if (key === bLast && !force) return; bLast = key;
   buildEl.hidden = !near;
   stockEl.textContent = SH.wood;
@@ -105,17 +98,18 @@ function syncBuild(force) {
   btnTower.textContent = tFull ? '🗼 Menara penuh' : `🗼 Menara ${SH.towers.length + 1}/4 · ${COST.tower}🪵 [B]`;
   btnWall.textContent = wFull ? '🧱 Tembok maks' : `🧱 Tembok Lv${SH.wallLv + 1} · ${COST.wall}🪵 [U]`;
   btnTower.disabled = tFull || SH.wood < COST.tower; btnWall.disabled = wFull || SH.wood < COST.wall;
+  const pFull = SH.trapLv >= 3; btnTrap.textContent = pFull ? '🪤 Ranjau maks' : `🪤 Ranjau Lv${SH.trapLv + 1} · ${COST.trap}🪵 [T]`; btnTrap.disabled = pFull || SH.wood < COST.trap;
 }
 
 // ---------- per frame ----------
 function updateBuild(dt) {
   // setor kayu saat mobil di dekat shelter
-  if (!G.over && WOOD.car > 0 && Math.hypot(SH.x - S.x, SH.z - S.z) < SH.R + 4.5) {
+  if (!G.over && WOOD.car > 0 && Math.hypot(DROP[0] - S.x, DROP[1] - S.z) < 7) {
     WOOD.dep += dt;
     if (WOOD.dep > 0.12) {
       WOOD.dep = 0; const n = Math.min(5, WOOD.car); WOOD.car -= n; SH.wood += n; syncLogs(); SFX.knock(1.5);
       const [lx, lz] = wpos(0, (LOGPOS[CK] || [0, -1])[1]);
-      glowP(lx, S.y + 2.2, lz, (SH.x - lx) * 0.6, 3, (SH.z - lz) * 0.6, 0.12, 0.6, 2);
+      glowP(lx, S.y + 2.2, lz, (GX - lx) * 0.6, 3, (GZ - lz) * 0.6, 0.12, 0.6, 2);
       if (WOOD.car === 0) say(`🪵 Kayu disimpan · gudang ${SH.wood}`);
     }
   }

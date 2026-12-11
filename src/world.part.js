@@ -98,12 +98,34 @@ function flat(x, z) {
   const dx = Math.max(F.x0 - x, 0, x - F.x1), dz = Math.max(F.z0 - z, 0, z - F.z1);
   return ss(6, 9.5, Math.hypot(x, z)) * ss(2.5, 6, Math.hypot(dx, dz)) * ss(P.r + 0.8, P.r + 3.5, Math.hypot(x - P.x, z - P.z));
 }
+// ---------- sungai berkelok melintasi map (dangkal di penyeberangan lintasan) ----------
+const RIV = { rz: x => 34 + 22 * Math.sin(x * 0.024 + 0.4) + 6 * Math.sin(x * 0.061), rzp: x => 22 * 0.024 * Math.cos(x * 0.024 + 0.4) + 6 * 0.061 * Math.cos(x * 0.061) };
+const riverD = (x, z) => Math.abs(z - RIV.rz(x)) / Math.hypot(1, RIV.rzp(x));
+const riverDepth = (x, z) => 1.6 * (0.3 + 0.7 * (1 - trackW(x, z).w));
+// ---------- gunung batu dengan celah (shelter) & bukit yang bisa didaki ----------
+const SHA = -0.75, SHC = TR(SHA) + 28;                     // pusat celah shelter
+const SHU = [-Math.cos(SHA), -Math.sin(SHA)], SHV = [-SHU[1], SHU[0]]; // u = arah mulut celah (ke tengah map), v = tegak lurus
+const SHP = { x: Math.cos(SHA) * SHC, z: Math.sin(SHA) * SHC, GA: 11, GW: 7.6 };
+const MASS = { x: SHP.x - SHU[0] * 5, z: SHP.z - SHU[1] * 5 };
+const shLocal = (x, z) => { const dx = x - SHP.x, dz = z - SHP.z; return [dx * SHU[0] + dz * SHU[1], dx * SHV[0] + dz * SHV[1]]; };
+const shWorld = (a, b) => [SHP.x + SHU[0] * a + SHV[0] * b, SHP.z + SHU[1] * a + SHV[1] * b];
+function massH(x, z) {
+  const dx = x - MASS.x, dz = z - MASS.z, a = dx * SHU[0] + dz * SHU[1], b = dx * SHV[0] + dz * SHV[1];
+  const q = Math.hypot(a / 24, b / 21); if (q > 1.05) return 0;
+  const [a2, b2] = shLocal(x, z), carve = ss(8.6, 6.4, Math.abs(b2)) * ss(-10.5, -8, a2);
+  return (17 + 3 * Math.sin(x * 0.3) * Math.cos(z * 0.27)) * ss(1.0, 0.6, q) * (1 - carve);
+}
+const HILL = { x: Math.cos(2.0) * (TR(2.0) + 30), z: Math.sin(2.0) * (TR(2.0) + 30), h: 9, r: 16 };
+const hillH = (x, z) => HILL.h * Math.exp(-((x - HILL.x) ** 2 + (z - HILL.z) ** 2) / (HILL.r * HILL.r));
+const PALM = { x: Math.cos(3.0) * 96, z: Math.sin(3.0) * 96 }; // kebun sawit
 function baseH(x, z) {
   const { th, w } = trackW(x, z), tr = TR(th);
   let h = hills(x, z) * (1 - 0.7 * w) + w * 0.09 * (1 + Math.sin(th * 80));
   for (const r0 of RAMPS) h += w * ramp(angDiff(th, r0) * tr);
   const e = Math.max(Math.abs(x), Math.abs(z));
   h += ss(88, 128, e) * 7 * (0.65 + 0.35 * Math.sin(x * 0.07) * Math.cos(z * 0.06));
+  h += massH(x, z) + hillH(x, z);
+  const rd = riverD(x, z); if (rd < 6) h -= riverDepth(x, z) * ss(5.2, 2.4, rd);
   return h * flat(x, z);
 }
 const pads = []; // bantalan rata di bawah bangunan
@@ -115,13 +137,13 @@ function heightAt(x, z) {
 
 // ================= tata letak bangunan (tetap, tidak tergantung suasana) =================
 // shelter penyintas: di luar lintasan, dekat posisi awal
-const SHELTER = { x: Math.cos(-0.75) * (TR(-0.75) + 24), z: Math.sin(-0.75) * (TR(-0.75) + 24) };
 const LAYOUT = [
-  { type: 'shelter', x: SHELTER.x, z: SHELTER.z, size: 9 },
+  { type: 'massif', x: MASS.x, z: MASS.z, size: 25 }, { type: 'hill', x: HILL.x, z: HILL.z, size: 15 }, { type: 'palms', x: PALM.x, z: PALM.z, size: 13 },
   { type: 'house', x: 0, z: 0, size: 4.5, rot: 0 },
   { type: 'cabin', x: -15, z: 9, size: 3.5, rot: 0 },
   { type: 'cabin', x: 4, z: -16, size: 3.5, rot: Math.PI / 2 },
   { type: 'barn', x: 19, z: 13, size: 5, rot: 0 },
+  { type: 'mbg', x: -26, z: -15, size: 5, rot: 0.5 }, { type: 'kopdes', x: 23, z: -21, size: 5, rot: -0.7 },
   { type: 'field', x: 9.5, z: 0.5, size: 5 }, { type: 'pond', x: P.x, z: P.z, size: 4 },
 ];
 seed = 101;
@@ -130,7 +152,7 @@ function place(type, size, rmin, rmax, n) {
   for (let i = 0, k = 0; i < 600 && k < n; i++) {
     const a = R(-Math.PI, Math.PI), r = R(rmin, rmax), x = r * Math.cos(a), z = r * Math.sin(a);
     if (Math.max(Math.abs(x), Math.abs(z)) > LIM - 10 || !farFromTrack(x, z, size)) continue;
-    if (LAYOUT.some(o => Math.hypot(o.x - x, o.z - z) < o.size + size + 6)) continue;
+    if (LAYOUT.some(o => Math.hypot(o.x - x, o.z - z) < o.size + size + 6) || riverD(x, z) < size + 5) continue;
     LAYOUT.push({ type, x, z, size, rot: rnd() < 0.5 ? 0 : Math.PI / 2 }); k++;
   }
 }
@@ -142,15 +164,15 @@ const PYLONS = [];
   const A = new V3(-108, 0, -78), B = new V3(108, 0, 52), n = Math.floor(A.distanceTo(B) / 24), rot = Math.atan2(B.x - A.x, B.z - A.z);
   for (let i = 0; i <= n; i++) {
     const x = A.x + (B.x - A.x) * i / n, z = A.z + (B.z - A.z) * i / n;
-    if (!farFromTrack(x, z, 2) || LAYOUT.some(o => Math.hypot(o.x - x, o.z - z) < o.size + 5) || Math.hypot(x, z) < 22) continue;
+    if (!farFromTrack(x, z, 2) || LAYOUT.some(o => Math.hypot(o.x - x, o.z - z) < o.size + 5) || Math.hypot(x, z) < 22 || riverD(x, z) < 6) continue;
     const L = { type: 'pylon', x, z, size: 2, rot }; LAYOUT.push(L); PYLONS.push(L);
   }
 }
-for (const L of LAYOUT) if (L.type !== 'field' && L.type !== 'pond') pads.push({ x: L.x, z: L.z, r: L.size + 0.6, h: baseH(L.x, L.z) });
+for (const L of LAYOUT) if (!['field', 'pond', 'massif', 'hill', 'palms'].includes(L.type)) pads.push({ x: L.x, z: L.z, r: L.size + 0.6, h: baseH(L.x, L.z) });
 
 // ================= dunia (dibangun ulang tiap ganti suasana) =================
 const world = new THREE.Group(); scene.add(world);
-let colliders = [], blockers = [], solids = [], debs = [], treesA = [], treeInst = {}, WH = null, puddles = [], precip = null, MAT = {};
+let RIVM = null, colliders = [], blockers = [], solids = [], debs = [], treesA = [], treeInst = {}, WH = null, puddles = [], precip = null, MAT = {};
 function addDeb(o, r, m, c) { world.add(o); debs.push({ o, r, m, c, vx: 0, vy: 0, vz: 0, w: new V3(), fly: false, cd: 0 }); }
 function beam(a, b, t, mat, parent) {
   const d = new V3().subVectors(b, a), L = d.length(), m = box(t, L, t, mat);
@@ -193,9 +215,68 @@ function houseB(L, o) {
   for (const z of o.sideWins || []) { add(box(0.08, 0.8, 0.8, MAT.wood), w / 2 + 0.02, top * 0.62, z); add(box(0.1, 0.6, 0.6, MAT.glass), w / 2 + 0.03, top * 0.62, z); }
   bake(g); aabb(L.x, L.z, w / 2 + 0.25, d / 2 + 0.25, L.rot, y, 6);
 }
+// rumah hangus: dinding patah-patah, atap runtuh, bekas terbakar
+function ruinedHouseB(L, o) {
+  const y = heightAt(L.x, L.z), g = new THREE.Group(); g.position.set(L.x, y, L.z); g.rotation.y = L.rot || 0;
+  const { w, d } = o, wall = o.wall, soot = lam('#2e2a28'), beamM = MAT.darkWood;
+  const sides = [[-w / 2, -d / 2, w / 2, -d / 2], [w / 2, -d / 2, w / 2, d / 2], [w / 2, d / 2, -w / 2, d / 2], [-w / 2, d / 2, -w / 2, -d / 2]];
+  for (const [x0, z0, x1, z1] of sides) for (let i = 0; i < 4; i++) {
+    if (rnd() < 0.2) continue;
+    const horiz = z0 === z1, len = (horiz ? Math.abs(x1 - x0) : Math.abs(z1 - z0)) / 4, h = R(0.7, 2.9);
+    const cx = x0 + (x1 - x0) * (i + 0.5) / 4, cz = z0 + (z1 - z0) * (i + 0.5) / 4;
+    const m = box(horiz ? len - 0.05 : 0.3, h, horiz ? 0.3 : len - 0.05, rnd() < 0.3 ? soot : wall); m.position.set(cx, h / 2, cz); g.add(m);
+  }
+  for (let i = 0; i < 3; i++) { const b = box(0.18, 0.18, d * R(0.6, 1.1), beamM); b.position.set(R(-w / 3, w / 3), R(0.3, 1.6), R(-0.4, 0.4)); b.rotation.set(R(-0.5, 0.5), R(-0.3, 0.3), R(-0.6, 0.6)); g.add(b); }
+  const slab = box(w * 0.7, 0.15, d * 0.6, MAT.roof || soot); slab.position.set(R(-0.5, 0.5), 0.5, R(-0.4, 0.4)); slab.rotation.set(R(0.2, 0.45), 0, R(-0.3, 0.3)); g.add(slab);
+  const floor = box(w, 0.06, d, soot); floor.position.y = 0.03; g.add(floor);
+  bake(g); aabb(L.x, L.z, w / 2 + 0.2, d / 2 + 0.2, L.rot || 0, y, 3);
+  for (let i = 0; i < 6; i++) { const a = R(0, 6.28), r = R(w * 0.6, w * 0.9), x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r, s = R(0.25, 0.5); const m = box(s, s * 0.7, s * 1.2, rnd() < 0.5 ? soot : wall); m.position.set(x, heightAt(x, z) + s * 0.3, z); m.rotation.y = R(0, 6); addDeb(m, s * 0.8, 0.6, '#6a6460'); }
+}
+// papan nama piksel (tekstur kanvas)
+function signTex(kind) {
+  return ctex(64, 32, g => {
+    if (kind === 'mbg') {
+      g.fillStyle = '#f4f1e6'; g.fillRect(0, 0, 64, 32); g.fillStyle = '#1f5fa8'; g.fillRect(0, 0, 64, 5); g.fillRect(0, 27, 64, 5);
+      g.fillStyle = '#1f5fa8'; g.beginPath(); g.arc(13, 16, 9, 0, 7); g.fill(); g.fillStyle = '#f4f1e6'; g.beginPath(); g.arc(13, 15, 6, 0, Math.PI); g.fill(); // piring
+      g.fillStyle = '#e0a020'; g.fillRect(11, 9, 4, 4);
+      g.fillStyle = '#1f2a44'; g.font = 'bold 13px monospace'; g.fillText('MBG', 25, 17); g.font = 'bold 6px monospace'; g.fillText('DAPUR GIZI', 25, 25);
+    } else {
+      g.fillStyle = '#f4f1e6'; g.fillRect(0, 0, 64, 32); g.fillStyle = '#c62828'; g.fillRect(0, 0, 64, 16);
+      g.fillStyle = '#ffffff'; g.font = 'bold 11px monospace'; g.fillText('KOPDES', 6, 12);
+      g.fillStyle = '#c62828'; g.font = 'bold 6px monospace'; g.fillText('MERAH PUTIH', 8, 25);
+      g.fillStyle = '#e0a020'; g.fillRect(52, 19, 8, 8); g.fillStyle = '#c62828'; g.fillRect(54, 21, 4, 4);
+    }
+    // goresan & karat supaya terlihat terbengkalai
+    g.fillStyle = 'rgba(60,40,30,.45)'; for (let i = 0; i < 26; i++) g.fillRect((i * 37) % 64, (i * 23) % 32, 1 + (i % 3), 1);
+    g.fillStyle = 'rgba(30,20,15,.6)'; g.fillRect(44, 0, 3, 9); g.fillRect(4, 22, 7, 2);
+  });
+}
+// bangunan MBG / Kopdes yang hancur tapi papan namanya masih ada
+function signRuin(L, kind) {
+  const y = heightAt(L.x, L.z), g = new THREE.Group(); g.position.set(L.x, y, L.z); g.rotation.y = L.rot;
+  const wallM = lam(kind === 'mbg' ? '#dfe4ea' : '#e8e0d4'), trim = lam(kind === 'mbg' ? '#1f5fa8' : '#c62828'), soot = lam('#2e2a28');
+  const W = 8, D = 5.5;
+  for (let i = 0; i < 6; i++) { const h = [3.2, 2.4, 1.2, 3.0, 0.8, 2.6][i], x = -W / 2 + (i + 0.5) * W / 6; at(g, box(W / 6 - 0.05, h, 0.35, i === 2 ? soot : wallM), x, h / 2, D / 2); if (h > 2) at(g, box(W / 6 - 0.05, 0.3, 0.4, trim), x, Math.min(h, 2.4) - 0.2, D / 2 + 0.02); }
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const h = R(0.8, 3), z = -D / 2 + (i + 0.5) * D / 3; at(g, box(0.35, h, D / 3 - 0.05, rnd() < 0.3 ? soot : wallM), s * W / 2, h / 2, z); }
+  for (let i = 0; i < 4; i++) { const h = R(0.5, 1.8), x = -W / 2 + (i + 0.5) * W / 4; if (i !== 1) at(g, box(W / 4 - 0.05, h, 0.35, wallM), x, h / 2, -D / 2); }
+  at(g, box(W * 0.8, 0.2, D * 0.7, lam('#7a7f86')), 0.4, 0.7, 0, 0.35, 0, 0.15);   // atap seng yang ambruk
+  at(g, box(W, 0.06, D, soot), 0, 0.03, 0);
+  // papan nama di tiang, sedikit miring
+  // dua papan nama dua sisi (depan & samping) supaya terbaca dari sudut kamera mana pun
+  const signM = new THREE.MeshLambertMaterial({ map: signTex(kind) }), edge = lam('#3a3c40'), post = lam('#5a5f66');
+  for (const [px, pz, ry, tilt] of [[-W / 2 - 1.2, D / 2 + 1.6, 0, kind === 'mbg' ? 0.08 : -0.12], [W / 2 + 1.6, D / 2 - 1.2, Math.PI / 2, kind === 'mbg' ? -0.1 : 0.06]]) {
+    const sg = new THREE.Group(); sg.position.set(px, 0, pz); sg.rotation.set(0, ry, tilt); g.add(sg);
+    for (const x of [-1.5, 1.5]) at(sg, box(0.14, 3.8, 0.14, post), x, 1.9, 0);
+    at(sg, new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.9, 0.1), [edge, edge, edge, edge, signM, signM]), 0, 3.2, 0.1);
+  }
+  g.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; });
+  world.add(g);
+  aabb(L.x, L.z, W / 2 + 0.3, D / 2 + 0.3, Math.abs(Math.sin(L.rot)) > 0.5 ? Math.PI / 2 : 0, y, 3.2);
+  for (let i = 0; i < 8; i++) { const a = R(0, 6.28), r = R(5, 7), x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r, s = R(0.25, 0.55); const m = box(s, s * 0.7, s * 1.2, rnd() < 0.5 ? wallM : soot); m.position.set(x, heightAt(x, z) + s * 0.3, z); m.rotation.y = R(0, 6); addDeb(m, s * 0.8, 0.6, '#8a8682'); }
+}
 function ruinsB(L) {
   const y = heightAt(L.x, L.z), g = new THREE.Group(); g.position.set(L.x, y, L.z);
-  const W = 7, D = 5.5, th = 0.55;
+  const W = Math.max(5, L.size * 1.5), D = Math.max(4, L.size * 1.2), th = 0.55;
   const sides = [[-W / 2, -D / 2, W / 2, -D / 2], [W / 2, -D / 2, W / 2, D / 2], [W / 2, D / 2, -W / 2, D / 2], [-W / 2, D / 2, -W / 2, -D / 2]];
   for (const [x0, z0, x1, z1] of sides) for (let i = 0; i < 3; i++) {
     if (rnd() < 0.25) continue;
@@ -274,6 +355,10 @@ function treeKinds() {
     round: { r: 0.5, parts: [{ g: cyl(0.18, 0.26, 1.5), p: [0, 0.75, 0], c: 'trunk' }, { g: ico(1.25), p: [0, 2.3, 0], c: 'leaf2' }, { g: ico(0.85), p: [0.45, 3.0, 0.2], c: 'leaf2' }, { g: ico(0.75), p: [-0.5, 2.7, -0.3], c: 'leaf2' }] },
     birch: { r: 0.35, parts: [{ g: cyl(0.12, 0.15, 2.6), p: [0, 1.3, 0], c: 'birch' }, { g: ico(0.95), p: [0, 2.8, 0], c: 'birchLeaf' }, { g: ico(0.6), p: [0.3, 3.5, 0.1], c: 'birchLeaf' }] },
     dead: { r: 0.3, parts: [{ g: cyl(0.1, 0.2, 2.4), p: [0, 1.2, 0], c: 'deadwood' }, { g: cyl(0.05, 0.08, 1.0), p: [0.35, 1.9, 0], r: [0, 0, -0.8], c: 'deadwood' }, { g: cyl(0.04, 0.07, 0.8), p: [-0.3, 2.1, 0.1], r: [0.2, 0, 0.9], c: 'deadwood' }, { g: cyl(0.04, 0.06, 0.7), p: [0.1, 2.5, -0.25], r: [-0.7, 0, 0], c: 'deadwood' }] },
+    palm: { r: 0.3, parts: [
+      { g: cyl(0.17, 0.22, 1.6, 6), p: [0, 0.8, 0], c: 'palmTrunk' }, { g: cyl(0.15, 0.17, 1.6, 6), p: [0.08, 2.35, 0], r: [0, 0, -0.1], c: 'palmTrunk' }, { g: cyl(0.13, 0.15, 1.4, 6), p: [0.25, 3.8, 0], r: [0, 0, -0.18], c: 'palmTrunk' },
+      ...[0, 1, 2, 3, 4, 5, 6].map(k => ({ g: new THREE.BoxGeometry(0.34, 0.05, 1.9).translate(0, 0, 0.95), p: [0.38, 4.55, 0], r: [0.45, k * 0.9, 0, 'YXZ'], c: 'palmLeaf' })),
+      { g: ico(0.28), p: [0.38, 4.25, 0.15], c: 'palmFruit' }] },
     cactus: { r: 0.4, parts: [{ g: cyl(0.28, 0.32, 2.6, 8), p: [0, 1.3, 0], c: 'cactus' }, { g: cyl(0.3, 0.3, 0.12, 8), p: [0, 2.62, 0], c: 'cactusTop' }, { g: box(0.55, 0.24, 0.24).geometry, p: [0.4, 1.2, 0], c: 'cactus' }, { g: cyl(0.17, 0.17, 0.9, 8), p: [0.62, 1.6, 0], c: 'cactus' }, { g: box(0.45, 0.2, 0.2).geometry, p: [-0.35, 1.7, 0], c: 'cactus' }, { g: cyl(0.14, 0.14, 0.6, 8), p: [-0.52, 2.0, 0], c: 'cactus' }] },
   };
   if (T.snowCap) {
@@ -282,7 +367,8 @@ function treeKinds() {
   }
   return K;
 }
-const treeColor = (key) => ({ trunk: '#5b3b24', birch: '#e8e4da', deadwood: '#6b5440', snow: '#f4f8fb', cactusTop: '#e6d86a' }[key] ||
+const treeColor = (key) => ({ trunk: '#5b3b24', birch: '#e8e4da', deadwood: '#6b5440', snow: '#f4f8fb', cactusTop: '#e6d86a', palmTrunk: '#7a6a4a', palmFruit: '#c0501e' }[key] ||
+  (key === 'palmLeaf' ? pick(T.snowCap ? ['#4a6a4a', '#55705a'] : TK === 'wasteland' ? ['#6a7a3a', '#5e6e34', '#7a8040'] : ['#3f7a2a', '#4c8a30', '#5a9636']) : null) ||
   pick({ leaf: T.leaf, leaf2: T.leaf2, birchLeaf: T.birchLeaf, cactus: T.cactus || T.leaf }[key]));
 const partMatrix = p => new THREE.Matrix4().compose(new V3(...p.p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(p.r || [0, 0, 0]))), new V3(1, 1, 1));
 function makeTreeGroup(t) {
@@ -339,7 +425,7 @@ function buildWorld(key) {
   const gg = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); gg.rotateX(-Math.PI / 2);
   {
     const pos = gg.attributes.position, cols = new Float32Array(pos.count * 3);
-    const grass = new THREE.Color(T.grass), dirt = new THREE.Color(T.dirt), rutC = new THREE.Color(T.rut), rampC = new THREE.Color(T.ramp), c = new THREE.Color();
+    const rockC = new THREE.Color(T.rock).multiplyScalar(0.85), sandC = new THREE.Color(T.sand), grass = new THREE.Color(T.grass), dirt = new THREE.Color(T.dirt), rutC = new THREE.Color(T.rut), rampC = new THREE.Color(T.ramp), c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i), h = heightAt(x, z);
       pos.setY(i, h);
@@ -349,6 +435,8 @@ function buildWorld(key) {
       c.lerp(rut ? rutC : dirt, w * f);
       let rp = 0; for (const r0 of RAMPS) rp = Math.max(rp, ramp(angDiff(th, r0) * TR(th)) / RH);
       if (rp > 0.02) c.lerp(rampC, w * f * (0.35 + 0.5 * rp));
+      const mh = massH(x, z); if (mh > 0.3) c.lerp(rockC, ss(0.3, 3.5, mh) * (1 - 0.55 * ss(14, 18, mh)));
+      const rd = riverD(x, z); if (rd < 6) c.lerp(sandC, ss(6, 3.6, rd));
       cols.set([c.r, c.g, c.b], i * 3);
     }
     gg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
@@ -360,9 +448,11 @@ function buildWorld(key) {
   // bangunan
   for (const L of LAYOUT) {
     colliders.push({ x: L.x, z: L.z, r: L.size });
-    if (L.type === 'house') houseB(L, { w: 5, d: 4, top: 2.9, chimney: true, wallMat: MAT.wall, roofMat: MAT.roof, gableMat: MAT.gable, wins: [-1.6, 1.6], sideWins: [-0.9, 0.9] });
-    else if (L.type === 'cabin') houseB(L, { w: 4, d: 3.4, top: 2.5, chimney: true, wallMat: MAT.wall, roofMat: MAT.roof, gableMat: MAT.gable, wins: [-1.3], sideWins: [0] });
-    else if (L.type === 'barn') houseB(L, { w: 7, d: 5, top: 3.6, wallMat: MAT.barn, roofMat: MAT.barnRoof, gableMat: MAT.barnGable, doorW: 2.4, doorH: 2.6, barnX: true, sideWins: [-1.2, 1.2] });
+    if (L.type === 'massif' || L.type === 'hill' || L.type === 'palms') { colliders.pop(); colliders.push({ x: L.x, z: L.z, r: L.type === 'massif' ? L.size : L.type === 'palms' ? L.size : 4 }); continue; }
+    // dunia sudah kiamat: rumah, kabin & lumbung tinggal reruntuhan hangus
+    if (L.type === 'house' || L.type === 'cabin' || L.type === 'barn') ruinedHouseB(L, L.type === 'barn' ? { w: 7, d: 5, wall: MAT.barn } : L.type === 'house' ? { w: 5, d: 4, wall: MAT.wall } : { w: 4, d: 3.4, wall: MAT.wall });
+    else if (L.type === 'mbg') signRuin(L, 'mbg');
+    else if (L.type === 'kopdes') signRuin(L, 'kopdes');
     else if (L.type === 'ruins') ruinsB(L);
     else if (L.type === 'watch') watchB(L);
     else if (L.type === 'tower') towerB(L);
@@ -397,6 +487,20 @@ function buildWorld(key) {
     fenceLine(F.x0 - 0.2, F.z0 - 0.2, F.x1 + 0.2, F.z0 - 0.2); fenceLine(F.x1 + 0.2, F.z0 - 0.2, F.x1 + 0.2, F.z1 + 0.2);
     fenceLine(F.x0 - 0.2, F.z1 + 0.2, F.x1 + 0.2, F.z1 + 0.2); fenceLine(F.x0 - 0.2, F.z0 - 0.2, F.x0 - 0.2, F.z1 + 0.2);
   }
+  // sungai: pita air yang mengikuti alur, tekstur arus bergerak
+  {
+    const pts = [], idx = [], uvs = [], HW = 3.3;
+    let n = 0;
+    for (let x = -LIM - 12; x <= LIM + 12; x += 1.2, n++) {
+      const z = RIV.rz(x), k = 1 / Math.hypot(1, RIV.rzp(x)), nx = -RIV.rzp(x) * k, nz = k, y = heightAt(x, z) + riverDepth(x, z) * 0.45;
+      pts.push(x - nx * HW, y, z - nz * HW, x + nx * HW, y, z + nz * HW); uvs.push(x / 6, 0, x / 6, 1);
+      if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const tex = ctex(16, 16, g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 16, 16); g.fillStyle = 'rgba(255,255,255,.0)'; g.fillStyle = '#d8e8ee'; for (let i = 0; i < 9; i++) g.fillRect((i * 7) % 16, (i * 5) % 16, 3 + (i % 3), 1); }, [1, 1]);
+    RIVM = new THREE.MeshLambertMaterial({ color: T.ice ? '#cfe6f0' : T.water, map: tex, transparent: true, opacity: T.ice ? 0.95 : 0.86 });
+    const m = new THREE.Mesh(geo, RIVM); m.receiveShadow = true; world.add(m);
+  }
   // kolam (es di suasana salju)
   {
     const sand = new THREE.Mesh(new THREE.CircleGeometry(P.r + 0.45, 18), lam(T.sand)); sand.rotation.x = -Math.PI / 2; sand.position.set(P.x, 0.015, P.z); world.add(sand);
@@ -424,9 +528,9 @@ function buildWorld(key) {
   }
 
   // pohon (instanced) — posisi diacak, jenis mengikuti suasana
-  const nearStuff = (x, z, m) => trackW(x, z).w > 0.02 || flat(x, z) < 0.98 || Math.max(Math.abs(x), Math.abs(z)) > LIM ||
+  const nearStuff = (x, z, m) => trackW(x, z).w > 0.02 || flat(x, z) < 0.98 || Math.max(Math.abs(x), Math.abs(z)) > LIM || riverD(x, z) < 4 + m ||
     colliders.some(c => Math.hypot(x - c.x, z - c.z) < c.r + m);
-  const kinds = treeKinds(), types = Object.keys(T.trees);
+  const kinds = treeKinds(), types = [...new Set([...Object.keys(T.trees), 'palm', 'pine'])];
   const chooseType = () => { let u = rnd(); for (const k of types) { u -= T.trees[k]; if (u <= 0) return k; } return types[0]; };
   const plan = [];
   for (let tries = 0; tries < 9000 && plan.length < 820; tries++) {
@@ -437,6 +541,15 @@ function buildWorld(key) {
     const type = chooseType(), s = R(0.8, 1.45);
     plan.push({ type, x, z, s, rot: R(0, 6.28) }); colliders.push({ x, z, r: kinds[type].r * s + 0.6 });
   }
+  // kebun sawit: baris rapi
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+    const x = PALM.x + i * 3.8 + (j % 2) * 1.9 + R(-0.3, 0.3), z = PALM.z + j * 3.4 + R(-0.3, 0.3);
+    if (trackW(x, z).w > 0.02 || riverD(x, z) < 5 || Math.max(Math.abs(x), Math.abs(z)) > LIM - 2) continue;
+    plan.push({ type: 'palm', x, z, s: R(0.9, 1.2), rot: R(0, 6.28) });
+  }
+  // sawit & pinus di bukit, pinus di puncak gunung
+  for (let i = 0; i < 14; i++) { const a = R(0, 6.28), r = R(5, 15), x = HILL.x + Math.cos(a) * r, z = HILL.z + Math.sin(a) * r; if (!nearStuff(x, z, 0.5) || Math.hypot(x - HILL.x, z - HILL.z) > 4.5) plan.push({ type: i % 3 ? 'palm' : 'pine', x, z, s: R(0.9, 1.25), rot: R(0, 6.28) }); }
+  for (let i = 0, n = 0; i < 300 && n < 26; i++) { const x = MASS.x + R(-22, 22), z = MASS.z + R(-22, 22); if (massH(x, z) > 12) { plan.push({ type: rnd() < 0.7 ? 'pine' : 'palm', x, z, s: R(0.9, 1.4), rot: R(0, 6.28) }); n++; } }
   for (const type of types) {
     const list = plan.filter(p => p.type === type), kind = kinds[type];
     const meshes = kind.parts.map(p => { const im = new THREE.InstancedMesh(p.g, new THREE.MeshLambertMaterial({ flatShading: true }), Math.max(1, list.length)); im.castShadow = im.receiveShadow = true; im.count = list.length; world.add(im); return im; });
@@ -507,9 +620,15 @@ function drawMiniBase() {
   g.stroke();
   g.fillStyle = '#e0412f'; for (const r0 of RAMPS) { const [x, y] = toMini(TR(r0) * Math.cos(r0), TR(r0) * Math.sin(r0)); g.fillRect(x - 4, y - 4, 8, 8); }
   g.strokeStyle = 'rgba(40,40,46,.55)'; g.lineWidth = 2; g.beginPath(); PYLONS.forEach((p, i) => { const [x, y] = toMini(p.x, p.z); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+  // sungai, gunung, bukit, kebun sawit
+  g.strokeStyle = T.water; g.lineWidth = 6; g.beginPath(); for (let x = -LIM - 12; x <= LIM + 12; x += 4) { const [mx, my] = toMini(x, RIV.rz(x)); x > -LIM - 12 ? g.lineTo(mx, my) : g.moveTo(mx, my); } g.stroke();
+  { const [mx, my] = toMini(MASS.x, MASS.z); g.fillStyle = '#7a746c'; g.beginPath(); g.arc(mx, my, 24 / (LIM + 12) * MS, 0, 7); g.fill(); }
+  { const [mx, my] = toMini(HILL.x, HILL.z); g.fillStyle = 'rgba(70,90,40,.6)'; g.beginPath(); g.arc(mx, my, 14 / (LIM + 12) * MS, 0, 7); g.fill(); }
+  { const [mx, my] = toMini(PALM.x, PALM.z); g.fillStyle = 'rgba(50,110,40,.7)'; g.fillRect(mx - 12, my - 12, 24, 24); }
   for (const L of LAYOUT) {
+    if (L.type === 'massif' || L.type === 'hill' || L.type === 'palms') continue;
     const [x, y] = toMini(L.x, L.z);
-    g.fillStyle = L.type === 'pond' ? T.water : L.type === 'field' ? '#e3c25c' : L.type === 'pylon' ? '#3a3a40' : '#5a3822';
+    g.fillStyle = L.type === 'mbg' ? '#1f5fa8' : L.type === 'kopdes' ? '#c62828' : L.type === 'pond' ? T.water : L.type === 'field' ? '#e3c25c' : L.type === 'pylon' ? '#3a3a40' : '#5a3822';
     const s = L.type === 'pylon' ? 4 : L.type === 'tower' || L.type === 'watch' ? 7 : 9;
     g.fillRect(x - s / 2, y - s / 2, s, s);
   }
