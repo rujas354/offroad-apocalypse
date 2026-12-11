@@ -172,7 +172,7 @@ for (const L of LAYOUT) if (!['field', 'pond', 'massif', 'hill', 'palms'].includ
 
 // ================= dunia (dibangun ulang tiap ganti suasana) =================
 const world = new THREE.Group(); scene.add(world);
-let RIVM = null, colliders = [], blockers = [], solids = [], debs = [], treesA = [], treeInst = {}, WH = null, puddles = [], precip = null, MAT = {};
+let WIRES = [], BLDS = [], RIVM = null, colliders = [], blockers = [], solids = [], debs = [], treesA = [], treeInst = {}, WH = null, puddles = [], precip = null, MAT = {};
 function addDeb(o, r, m, c) { world.add(o); debs.push({ o, r, m, c, vx: 0, vy: 0, vz: 0, w: new V3(), fly: false, cd: 0 }); }
 function beam(a, b, t, mat, parent) {
   const d = new V3().subVectors(b, a), L = d.length(), m = box(t, L, t, mat);
@@ -216,6 +216,46 @@ function houseB(L, o) {
   bake(g); aabb(L.x, L.z, w / 2 + 0.25, d / 2 + 0.25, L.rot, y, 6);
 }
 // rumah hangus: dinding patah-patah, atap runtuh, bekas terbakar
+// ---------- bangunan yang bisa dihancurkan ----------
+const BLD_HP = { cabin: 1.5, house: 2, ruins: 2, watch: 1.2, barn: 3, mbg: 3, kopdes: 3, tower: 4.5 };
+const BLD_COL = { tower: '#8a8682', watch: '#6a4a30', barn: '#7a3a2a', mbg: '#dfe4ea', kopdes: '#e8e0d4' };
+// mobil menabrak bangunan cukup kencang: bangunan retak/runtuh, mobil rusak & melambat
+function hitBuilding(B, imp, nx, nz, px, pz) {
+  if (B.dead || B.cd > 0 || G.over) return false;
+  B.cd = 0.4;
+  const own = G.own, ram = own.spike || own.saw ? 0.7 : 0;
+  B.hp -= 0.6 + (imp - 7) / 5 + ram;
+  G.hp -= (3 + imp * 0.5) * (own.armor ? 0.5 : 1) * (CK === 'truck' ? 0.6 : 1); G.hurtT = 0.45;
+  const c = BLD_COL[B.L.type] || T.stone;
+  puff(px, S.y + 1, pz, 1.6, 8, 1.2, c, 1.2); sparks(px, S.y + 1, pz, 8, 6, 1);
+  for (let i = 0; i < 3; i++) chunk(px + R(-1, 1), pz + R(-1, 1), nx, nz, imp * 0.5, c);
+  S.shake = Math.min(1, 0.4 + imp / 30); SFX.crash(imp); impactRing(px, S.y + 0.4, pz, '#ffd9a0', 1.4);
+  if (!B.hint) { B.hint = 1; if (!hitBuilding.told) { hitBuilding.told = 1; say('🏚 Bangunan bisa ditabrak sampai runtuh — tapi mobil ikut rusak & melambat'); } }
+  if (B.hp > 0) return false;
+  collapse(B, nx, nz, imp); S.vx *= 0.5; S.vz *= 0.5;
+  return true;
+}
+function chunk(x, z, nx, nz, sp, c) {
+  const s = R(0.25, 0.6), m = box(s, s * 0.7, s * 1.2, lam(c)); m.position.set(x, heightAt(x, z) + R(0.5, 2.5), z); m.rotation.set(R(0, 3), R(0, 3), 0);
+  addDeb(m, s * 0.8, 0.6, c); const d = debs[debs.length - 1];
+  d.fly = true; d.cd = 0.5; d.vx = nx * R(0.3, 0.8) * sp + R(-2, 2); d.vz = nz * R(0.3, 0.8) * sp + R(-2, 2); d.vy = R(3, 8); d.w.set(R(-6, 6), R(-6, 6), R(-6, 6));
+}
+function collapse(B, nx, nz, imp) {
+  B.dead = true; const L = B.L, y = heightAt(L.x, L.z), c = BLD_COL[L.type] || T.stone, r = L.type === 'tower' || L.type === 'watch' ? 2.4 : L.type === 'barn' || L.type === 'mbg' || L.type === 'kopdes' ? 4 : 2.8;
+  blockers = blockers.filter(b => b.bld !== B); solids = solids.filter(o => o.bld !== B);
+  for (const o of B.objs) { world.remove(o); o.traverse(m => m.geometry?.dispose()); }
+  // gundukan puing rendah (masih bisa dilewati)
+  const g = new THREE.Group(), mats = [lam(c), MAT.ruin, lam('#2e2a28'), MAT.darkWood];
+  for (let i = 0; i < 16; i++) { const a = R(0, 6.28), d = Math.sqrt(rnd()) * r, x = L.x + Math.cos(a) * d, z = L.z + Math.sin(a) * d, w = R(0.5, 1.5), m = box(w, R(0.15, 0.55) * (1 - d / r * 0.6), w * R(0.5, 1.2), mats[i % 4]); m.position.set(x, heightAt(x, z) + 0.1, z); m.rotation.set(R(-0.3, 0.3), R(0, 3), R(-0.3, 0.3)); g.add(m); }
+  bake(g);
+  for (let i = 0; i < 16; i++) chunk(L.x + R(-r, r) * 0.7, L.z + R(-r, r) * 0.7, nx, nz, 4 + imp * 0.4, i % 3 ? c : '#3a3634');
+  for (let i = 0; i < 9; i++) { const a = R(0, 6.28), d = R(0, r); puff(L.x + Math.cos(a) * d, y + R(0.5, 2.5), L.z + Math.sin(a) * d, 2, 6, R(1, 1.8), i % 2 ? c : '#6a6460', R(1.4, 2.2)); }
+  for (const o of Z) if (o.on && (o.st === 0 || o.st === 3) && Math.hypot(o.x - L.x, o.z - L.z) < r + 1.2) killZ(o, (o.x - L.x) / r, (o.z - L.z) / r, 4);
+  S.shake = 1; SFX.collapse(); impactRing(L.x, y + 0.3, L.z, '#d8c8b0', 3.2);
+  say('💥 Bangunan runtuh!');
+}
+function updateBuildings(dt) { for (const B of BLDS) if (B.cd > 0) B.cd -= dt; }
+
 function ruinedHouseB(L, o) {
   const y = heightAt(L.x, L.z), g = new THREE.Group(); g.position.set(L.x, y, L.z); g.rotation.y = L.rot || 0;
   const { w, d } = o, wall = o.wall, soot = lam('#2e2a28'), beamM = MAT.darkWood;
@@ -264,12 +304,13 @@ function signRuin(L, kind) {
   // papan nama di tiang, sedikit miring
   // dua papan nama dua sisi (depan & samping) supaya terbaca dari sudut kamera mana pun
   const signM = new THREE.MeshLambertMaterial({ map: signTex(kind) }), edge = lam('#3a3c40'), post = lam('#5a5f66');
+  const sroot = new THREE.Group(); sroot.position.copy(g.position); sroot.rotation.copy(g.rotation); sroot.userData.keep = 1; world.add(sroot);
   for (const [px, pz, ry, tilt] of [[-W / 2 - 1.2, D / 2 + 1.6, 0, kind === 'mbg' ? 0.08 : -0.12], [W / 2 + 1.6, D / 2 - 1.2, Math.PI / 2, kind === 'mbg' ? -0.1 : 0.06]]) {
-    const sg = new THREE.Group(); sg.position.set(px, 0, pz); sg.rotation.set(0, ry, tilt); g.add(sg);
+    const sg = new THREE.Group(); sg.position.set(px, 0, pz); sg.rotation.set(0, ry, tilt); sroot.add(sg);
     for (const x of [-1.5, 1.5]) at(sg, box(0.14, 3.8, 0.14, post), x, 1.9, 0);
     at(sg, new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.9, 0.1), [edge, edge, edge, edge, signM, signM]), 0, 3.2, 0.1);
   }
-  g.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; });
+  for (const r of [g, sroot]) r.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; });
   world.add(g);
   aabb(L.x, L.z, W / 2 + 0.3, D / 2 + 0.3, Math.abs(Math.sin(L.rot)) > 0.5 ? Math.PI / 2 : 0, y, 3.2);
   for (let i = 0; i < 8; i++) { const a = R(0, 6.28), r = R(5, 7), x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r, s = R(0.25, 0.55); const m = box(s, s * 0.7, s * 1.2, rnd() < 0.5 ? wallM : soot); m.position.set(x, heightAt(x, z) + s * 0.3, z); m.rotation.y = R(0, 6); addDeb(m, s * 0.8, 0.6, '#8a8682'); }
@@ -318,33 +359,69 @@ function towerB(L) {
   for (const [a, h] of [[0.5, 3.5], [2.6, 5.4], [4.4, 7.3], [1.4, 7.6]]) { const s = box(0.2, 0.7, 0.3, MAT.dark); s.position.set(Math.sin(a) * 1.82, h, Math.cos(a) * 1.82); s.rotation.y = a; g.add(s); }
   bake(g); solids.push({ x: L.x, z: L.z, r: 2.05, h: y + 11 });
 }
+// tiang sutet yang rusak: sebagian miring & kehilangan lengan, sebagian patah terlipat ke tanah
 function pylonB(L) {
+  if (!L.dmg) L.dmg = rnd() < 0.45 ? 2 : 1;
   const y = heightAt(L.x, L.z), g = new THREE.Group(); g.position.set(L.x, y, L.z); g.rotation.y = L.rot;
   const H = 11, corner = (t, sx, sz) => { const s = 1.3 + (0.35 - 1.3) * t; return new V3(sx * s, -0.4 + (H + 0.4) * t, sz * s); };
-  const C4 = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
-  for (const [sx, sz] of C4) beam(corner(0, sx, sz), corner(1, sx, sz), 0.16, MAT.steel, g);
-  const lv = [0.04, 0.24, 0.45, 0.66, 0.86, 1];
-  for (let k = 0; k < lv.length - 1; k++) for (let i = 0; i < 4; i++) {
-    const [ax, az] = C4[i], [bx, bz] = C4[(i + 1) % 4];
-    beam(corner(lv[k], ax, az), corner(lv[k], bx, bz), 0.08, MAT.steel, g);
-    beam(corner(lv[k], ax, az), corner(lv[k + 1], bx, bz), 0.06, MAT.steel, g);
+  const C4 = [[1, 1], [1, -1], [-1, -1], [-1, 1]], lv = [0.04, 0.24, 0.45, 0.66, 0.86, 1], st = MAT.steel, rust = lam('#7a4a2e');
+  const snap = L.dmg === 2, tc = snap ? R(0.36, 0.52) : 1, yc = -0.4 + (H + 0.4) * tc;
+  const up = new THREE.Group(); up.position.y = yc; g.add(up);
+  const o = v => v.clone().sub(new V3(0, yc, 0));                 // koordinat relatif potongan atas
+  const bm = (a, b, t, m) => { const hi = snap && Math.min(a.y, b.y) >= yc - 1e-3; beam(hi ? o(a) : a, hi ? o(b) : b, t, m, hi ? up : g); };
+  for (const [sx, sz] of C4) {
+    if (snap) { beam(corner(0, sx, sz), corner(tc, sx, sz).add(new V3(R(-0.2, 0.2), R(-0.5, 0), R(-0.2, 0.2))), 0.16, st, g); beam(o(corner(tc, sx, sz)), o(corner(1, sx, sz)), 0.16, st, up); }
+    else beam(corner(0, sx, sz), corner(1, sx, sz), 0.16, st, g);
   }
-  beam(new V3(-3.4, H, 0), new V3(3.4, H, 0), 0.16, MAT.steel, g);
-  beam(new V3(-2.4, H + 1.6, 0), new V3(2.4, H + 1.6, 0), 0.14, MAT.steel, g);
-  for (const s of [1, -1]) { beam(new V3(s * 0.35, H - 0.9, 0), new V3(s * 3.4, H, 0), 0.08, MAT.steel, g); beam(new V3(s * 0.35, H + 0.6, 0), new V3(s * 2.4, H + 1.6, 0), 0.08, MAT.steel, g); beam(new V3(s * 0.35, H, 0), new V3(0, H + 2.4, 0), 0.1, MAT.steel, g); }
+  for (let k = 0; k < lv.length - 1; k++) for (let i = 0; i < 4; i++) {
+    if (snap && lv[k] < tc && lv[k + 1] > tc) continue;          // rangka di titik patah sudah hilang
+    if (rnd() < 0.22) continue;                                   // batang silang yang copot
+    const [ax, az] = C4[i], [bx, bz] = C4[(i + 1) % 4], m = rnd() < 0.3 ? rust : st;
+    bm(corner(lv[k], ax, az), corner(lv[k], bx, bz), 0.08, m);
+    bm(corner(lv[k], ax, az), corner(lv[k + 1], bx, bz), 0.06, m);
+  }
+  const lost = snap ? -1 : (rnd() * 4) | 0;                       // satu lengan tiang miring patah
+  const arms = [[-3.4, H, -0.35, H - 0.9], [3.4, H, 0.35, H - 0.9], [-2.4, H + 1.6, -0.35, H + 0.6], [2.4, H + 1.6, 0.35, H + 0.6]];
+  arms.forEach(([x, yy, bx, by], k) => {
+    if (k === lost) { bm(new V3(bx, by, 0), new V3(x * 0.45, yy - 0.9, 0.3), 0.08, rust); return; }
+    bm(new V3(0, yy, 0), new V3(x, yy, 0), 0.14, st); bm(new V3(bx, by, 0), new V3(x, yy, 0), 0.08, st);
+  });
+  bm(new V3(0.35, H, 0), new V3(0, H + 2.4, 0), 0.1, st); bm(new V3(-0.35, H, 0), new V3(0, H + 2.4, 0), 0.1, st);
   const tips = [[-3.2, H], [3.2, H], [-2.2, H + 1.6], [2.2, H + 1.6]];
-  for (const [x, yy] of tips) { const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.6, 6), MAT.insul); ins.position.set(x, yy - 0.35, 0); g.add(ins); }
+  tips.forEach(([x, yy], k) => { if (k === lost) return; const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.6, 6), MAT.insul); ins.position.set(x, yy - 0.35 - (snap ? yc : 0), 0); (snap ? up : g).add(ins); });
+  if (snap) { // potongan atas terlipat sampai ujungnya menyentuh tanah
+    const Lu = H + 2.4 - yc, sg = rnd() < 0.5 ? 1 : -1;
+    up.rotation.set(R(-0.25, 0.25), 0, sg * Math.acos(clamp(-(yc - 0.4) / Lu, -1, 1)));
+    for (let i = 0; i < 5; i++) { const m = box(R(0.6, 1.4), 0.08, 0.08, rnd() < 0.5 ? rust : st); m.position.set(R(-2.5, 2.5), 0.1, R(-2.5, 2.5)); m.rotation.y = R(0, 3); g.add(m); }
+  } else g.rotation.set(R(-0.12, 0.12), L.rot, (rnd() < 0.5 ? 1 : -1) * R(0.08, 0.2));
   g.updateMatrixWorld(true);
-  L.tips = tips.map(([x, yy]) => new V3(x, yy - 0.65, 0).applyMatrix4(g.matrixWorld));
+  L.tips = snap ? [null, null, null, null] : tips.map(([x, yy], k) => k === lost ? null : new V3(x, yy - 0.65, 0).applyMatrix4(g.matrixWorld));
   bake(g); solids.push({ x: L.x, z: L.z, r: 1.6, h: y + 14 });
 }
+// kabel: yang utuh melengkung, yang putus menjuntai ke tanah dan sesekali memercikkan api
 function cables() {
   const mat = new THREE.LineBasicMaterial({ color: T.snowCap ? '#3a3f46' : '#2b2d31' });
+  const line = pts => world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat));
+  const dangle = (a, b) => {
+    const pts = [], f = R(0.25, 0.42), ex = a.x + (b.x - a.x) * f, ez = a.z + (b.z - a.z) * f, gy = heightAt(ex, ez) + 0.05;
+    for (let j = 0; j <= 12; j++) { const t = j / 12, x = a.x + (ex - a.x) * t, z = a.z + (ez - a.z) * t; pts.push(new V3(x, Math.max(heightAt(x, z) + 0.05, a.y + (gy - a.y) * Math.pow(t, 0.55)), z)); }
+    for (let j = 1; j <= 4; j++) { const t = f + j * 0.03, x = a.x + (b.x - a.x) * t + R(-0.3, 0.3), z = a.z + (b.z - a.z) * t + R(-0.3, 0.3); pts.push(new V3(x, heightAt(x, z) + 0.05, z)); }
+    line(pts); WIRES.push(pts[12]);
+  };
   for (let i = 0; i < PYLONS.length - 1; i++) for (let k = 0; k < 4; k++) {
-    const a = PYLONS[i].tips[k], b = PYLONS[i + 1].tips[k], pts = [], sag = a.distanceTo(b) * 0.06;
-    for (let j = 0; j <= 16; j++) { const t = j / 16; pts.push(new V3().lerpVectors(a, b, t).add(new V3(0, -4 * sag * t * (1 - t), 0))); }
-    world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat));
+    const a = PYLONS[i].tips[k], b0 = PYLONS[i + 1], a0 = PYLONS[i], b = b0.tips[k];
+    if (a && b && rnd() > 0.2) {
+      const pts = [], sag = a.distanceTo(b) * 0.06;
+      for (let j = 0; j <= 16; j++) { const t = j / 16; pts.push(new V3().lerpVectors(a, b, t).add(new V3(0, -4 * sag * t * (1 - t), 0))); }
+      line(pts);
+    } else {
+      if (a) dangle(a, new V3(b0.x, 0, b0.z));
+      if (b && rnd() < 0.6) dangle(b, new V3(a0.x, 0, a0.z));
+    }
   }
+}
+function updateWires(dt) {
+  for (const w of WIRES) if (rnd() < dt * 0.9 && Math.abs(w.x - S.x) < 40 && Math.abs(w.z - S.z) < 40) { sparks(w.x, w.y + 0.1, w.z, (2 + rnd() * 5) | 0, 4, 1); if (rnd() < 0.25) puff(w.x, w.y, w.z, 0.3, 1, 0.6, '#5a5654', 0.4); }
 }
 
 // ---- jenis pohon (bagian-bagian untuk instancing) ----
@@ -389,7 +466,7 @@ function disposeWorld() {
 function buildWorld(key) {
   TK = key; T = THEMES[key];
   disposeWorld();
-  colliders = []; blockers = []; solids = []; debs = []; treesA = []; treeInst = {}; puddles = []; precip = null;
+  WIRES = []; BLDS = []; colliders = []; blockers = []; solids = []; debs = []; treesA = []; treeInst = {}; puddles = []; precip = null;
   seed = 7;
   // cahaya & langit
   hemi.color.set(T.sky); hemi.groundColor.set(T.gnd); hemi.intensity = T.hemiI;
@@ -449,6 +526,7 @@ function buildWorld(key) {
   for (const L of LAYOUT) {
     colliders.push({ x: L.x, z: L.z, r: L.size });
     if (L.type === 'massif' || L.type === 'hill' || L.type === 'palms') { colliders.pop(); colliders.push({ x: L.x, z: L.z, r: L.type === 'massif' ? L.size : L.type === 'palms' ? L.size : 4 }); continue; }
+    const n0 = world.children.length, bl0 = blockers.length, so0 = solids.length, de0 = debs.length;
     // dunia sudah kiamat: rumah, kabin & lumbung tinggal reruntuhan hangus
     if (L.type === 'house' || L.type === 'cabin' || L.type === 'barn') ruinedHouseB(L, L.type === 'barn' ? { w: 7, d: 5, wall: MAT.barn } : L.type === 'house' ? { w: 5, d: 4, wall: MAT.wall } : { w: 4, d: 3.4, wall: MAT.wall });
     else if (L.type === 'mbg') signRuin(L, 'mbg');
@@ -457,6 +535,11 @@ function buildWorld(key) {
     else if (L.type === 'watch') watchB(L);
     else if (L.type === 'tower') towerB(L);
     else if (L.type === 'pylon') pylonB(L);
+    if (BLD_HP[L.type]) { // bangunan yang bisa ditabrak sampai runtuh
+      const loose = new Set(debs.slice(de0).map(d => d.o));
+      const B = { L, hp: BLD_HP[L.type], cd: 0, dead: false, objs: world.children.slice(n0).filter(o => !loose.has(o) && !o.userData.keep), bl: blockers.slice(bl0), so: solids.slice(so0) };
+      B.bl.forEach(b => b.bld = B); B.so.forEach(c => c.bld = B); BLDS.push(B);
+    }
     if (L.type === 'barn') { // jerami & peti di depan lumbung
       for (let i = 0; i < 3; i++) { const x = L.x + R(-3.5, 3.5), z = L.z + 4.2 + R(0, 1.5), m = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 10), lam(T.snowCap ? '#d8cfae' : '#e0c060')); m.rotation.set(0, R(0, 6), Math.PI / 2); m.position.set(x, heightAt(x, z) + 0.55, z); addDeb(m, 0.6, 0.6, '#e0c060'); }
       for (let i = 0; i < 2; i++) { const x = L.x - 4.6, z = L.z + R(-2, 2), m = box(0.7, 0.7, 0.7, MAT.wood); m.position.set(x, heightAt(x, z) + 0.35, z); addDeb(m, 0.45, 0.5, '#8a5a32'); }

@@ -34,6 +34,8 @@ Supply missions keep it going: follow the yellow arrow and **dashed yellow line*
 **Build the shelter up with wood.** Smashing a tree gives 5, 10 or 15 logs depending on its size, and the logs pile up on your car (up to 60).
 Drive up to the gate to unload them into its store. A build panel then appears: spend logs on a **gun tower** (100, up to 4, each with a new shooter),
 a **fence upgrade** (100: steel plates, then outward spikes) or **spike traps** (60: iron tips, then a second row). Keys: **B** tower, **U** fence, **T** traps.
+**Buildings can be rammed down.** A hard enough hit cracks a ruin and the next one brings it down in a cloud of dust and flying rubble (crushing nearby zombies), but every hit costs car health and the crash slows you down. Armor and the Steel Truck take less damage; front spikes or saws break walls faster.
+The power line is wrecked: some pylons lean with arms torn off, others are snapped and folded to the ground, and broken cables hang down and spark.
 Red **bombs** 💣 lie around the map and sometimes drop from crates. They blow up as soon as you pick them up and destroy every zombie nearby.
 The **horn** makes every zombie within about 45 m chase you, which is handy for pulling a horde away from the fence.
 **Speed boost** burns a nitro meter that refills on its own, with flames from the exhaust.

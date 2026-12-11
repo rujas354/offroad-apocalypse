@@ -14,9 +14,10 @@ const GRAV = 15; // lebih ringan → lompatan melayang lebih lama dan natural
 const wpos = (lx, lz) => { const c = Math.cos(S.hd), s = Math.sin(S.hd); return [S.x + lx * c + lz * s, S.z - lx * s + lz * c]; };
 function collide() {
   const RAD = 1.3, sp = Math.hypot(S.vx, S.vz);
-  const hit = (nx, nz, pen, soft) => {
-    S.x += nx * pen; S.z += nz * pen;
+  const hit = (nx, nz, pen, soft, bld) => {
     const vn = S.vx * nx + S.vz * nz;
+    if (bld && vn < -7 && hitBuilding(bld, -vn, -nx, -nz, S.x - nx * 1.2, S.z - nz * 1.2)) return; // runtuh: mobil menerobos tapi melambat
+    S.x += nx * pen; S.z += nz * pen;
     if (soft) { if (vn < 0) { S.vx -= vn * nx; S.vz -= vn * nz; if (vn < -9) { SFX.crash(-vn * 0.6); S.shake = Math.min(0.5, -vn / 24); } } return; } // meluncur mulus menyusuri pagar/tebing
     if (vn < 0) { S.vx -= 1.25 * vn * nx; S.vz -= 1.25 * vn * nz; if (vn < -5) { SFX.crash(-vn); S.shake = Math.min(1, -vn / 14); S.suspV -= 1.2; } }
   };
@@ -53,18 +54,21 @@ function collide() {
     puff(p.x, p.y, p.z, 1.5, 4, 1, o.c);
   }
   for (const c of solids) {
+    if (c.bld?.dead) continue;
     const dx = S.x - c.x, dz = S.z - c.z, d = Math.hypot(dx, dz), m = c.r + RAD;
-    if (d < m && d > 1e-4 && S.y < c.h) hit(dx / d, dz / d, m - d, c.soft);
+    if (d < m && d > 1e-4 && S.y < c.h) hit(dx / d, dz / d, m - d, c.soft, c.bld);
   }
   for (const b of blockers) {
+    if (b.bld?.dead) continue;
     const qx = clamp(S.x, b.x0, b.x1), qz = clamp(S.z, b.z0, b.z1), dx = S.x - qx, dz = S.z - qz, d = Math.hypot(dx, dz);
-    if (d < RAD && S.y < b.h) { if (d > 1e-4) hit(dx / d, dz / d, RAD - d); else hit(0, 1, RAD); }
+    if (d < RAD && S.y < b.h) { if (d > 1e-4) hit(dx / d, dz / d, RAD - d, 0, b.bld); else hit(-Math.sin(S.hd), -Math.cos(S.hd), RAD, 0, b.bld); }
   }
   if (Math.abs(S.x) > LIM) { S.x = Math.sign(S.x) * LIM; S.vx *= -0.4; }
   if (Math.abs(S.z) > LIM) { S.z = Math.sign(S.z) * LIM; S.vz *= -0.4; }
 }
 function updateWorld(dt, t) {
   if (RIVM) RIVM.map.offset.x -= dt * 0.35; // arus sungai
+  updateWires(dt); updateBuildings(dt);
   for (const o of debs) {
     if (o.cd > 0) o.cd -= dt;
     if (!o.fly) continue;
