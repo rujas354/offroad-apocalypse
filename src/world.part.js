@@ -381,7 +381,7 @@ function hideTree(t) { for (const im of treeInst[t.type].meshes) { im.setMatrixA
 
 function disposeWorld() {
   const geos = new Set(), mats = new Set();
-  world.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material); });
+  world.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.material) [].concat(o.material).forEach(m => mats.add(m)); });
   geos.forEach(g => g.dispose()); mats.forEach(m => { m.map?.dispose(); m.dispose(); });
   world.clear();
 }
