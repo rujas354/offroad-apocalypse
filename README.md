@@ -3,6 +3,8 @@
 An **isometric pixel-art** driving game set in a zombie apocalypse, built with [Three.js](https://threejs.org).
 Ram zombies, smash supply crates to collect sharp weapons for your car, and survive as long as you can.
 
+**▶ Play:** https://rujas354.github.io/offroad-apocalypse/
+
 ## How to play
 
 | Desktop | Mobile (landscape) |
