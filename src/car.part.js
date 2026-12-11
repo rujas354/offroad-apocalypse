@@ -247,6 +247,7 @@ function buildCar(key) {
   const [wx, wz] = CM.wheels;
   WHEELS.forEach((p, i) => { p[0] = i % 2 ? -wx : wx; p[1] = i < 2 ? wz : -wz; wheels[i].x = p[0]; wheels[i].z = p[1]; wheels[i].piv.position.set(p[0], WR, p[1]); wheels[i].rimM.color.set(CM.rim); });
   car.traverse(o => { if (o.isMesh && !o.userData.ns) { o.castShadow = true; o.receiveShadow = true; } });
+  car.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!(m.roughness < 0.1)) grimify(m, true, 0.9); });
 }
 function setWeapon(k, on) { WON[k] = on ? 1 : 0; if (k === 'wheel') W.wheel.forEach(g => g.visible = !!on); else W[k].visible = !!on; }
 buildCar(CK);

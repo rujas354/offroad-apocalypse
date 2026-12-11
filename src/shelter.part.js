@@ -218,6 +218,7 @@ function updateShelter(dt, t) {
   // api unggun besar & obor: partikel api + cahaya hangat yang berkedip
   if (SH.fire) {
     for (let k = 0; k < 2; k++) if (rnd() < dt * 30) flame(SH.fire[0] + R(-0.4, 0.4), SH.fire[1] + 0.2, SH.fire[2] + R(-0.4, 0.4), 0.3, 1, 1.1, 1.2);
+    if (rnd() < dt * 6) puff(SH.fire[0] + R(-0.3, 0.3), SH.fire[1] + 2.4, SH.fire[2] + R(-0.3, 0.3), 0.3, 1, 1.6, n > 0.5 ? '#3c3a40' : '#8a8580', 1.5); // asap
     if (rnd() < dt * 4) glowP(SH.fire[0], SH.fire[1] + 1.5, SH.fire[2], R(-0.5, 0.5), R(1.5, 3), R(-0.5, 0.5), R(0.05, 0.09), R(1.5, 3), 2);
     campL.position.set(SH.fire[0], SH.fire[1] + 2.2, SH.fire[2]); campL.intensity = (8 + 60 * n) * (0.8 + Math.random() * 0.35);
   }

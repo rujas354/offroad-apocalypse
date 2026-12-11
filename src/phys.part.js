@@ -68,7 +68,8 @@ function collide() {
 }
 function updateWorld(dt, t) {
   if (RIVM) RIVM.map.offset.x -= dt * 0.35; // arus sungai
-  updateWires(dt); updateBuildings(dt);
+  updateWires(dt); updateBuildings(dt); GRIME.carInv.value.copy(car.matrixWorld).invert(); updateAmbient(dt, t);
+  WIND.t.value = t; WIND.car.value.set(S.x, S.y, S.z); WIND.k.value = T.weather === 'rain' ? 1.6 : 1; CLOUD.off.value.set(t * 0.006, t * 0.0035);
   for (const o of debs) {
     if (o.cd > 0) o.cd -= dt;
     if (!o.fly) continue;

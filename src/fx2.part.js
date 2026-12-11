@@ -76,7 +76,7 @@ placeLights();
 // ---------- siang - malam ----------
 const TIME = { mode: 'cycle', t: 40, len: 300, night: 0 };
 try { const m = localStorage.getItem('zombie-time'); if (['cycle', 'day', 'night'].includes(m)) TIME.mode = m; } catch (_) { /* abaikan */ }
-const NIGHT = { sky: new THREE.Color('#41507e'), gnd: new THREE.Color('#252c40'), sun: new THREE.Color('#9fb2ff'), bg: new THREE.Color('#1c2335'), fog: new THREE.Color('#232a3e') };
+const NIGHT = { sky: new THREE.Color('#33406a'), gnd: new THREE.Color('#1a1f30'), sun: new THREE.Color('#8aa0e8'), bg: new THREE.Color('#141a2a'), fog: new THREE.Color('#1a2032') };
 const DUSK = new THREE.Color('#ff9452');
 const lc1 = new THREE.Color(), lc2 = new THREE.Color();
 function nightTarget() {
@@ -90,8 +90,8 @@ function updateLight(dt) {
   const n = TIME.night = damp(TIME.night, nightTarget(), TIME.mode === 'cycle' ? 3 : 1.5, dt);
   const dusk = Math.max(0, 1 - Math.abs(n - 0.45) * 3.2) * (T.sunI > 2.5 ? 0.6 : 1);
   hemi.color.set(T.sky).lerp(NIGHT.sky, n); hemi.groundColor.set(T.gnd).lerp(NIGHT.gnd, n);
-  hemi.intensity = T.hemiI * (1 - n) + 0.95 * n;
-  sun.color.set(T.sun).lerp(DUSK, dusk * 0.7).lerp(NIGHT.sun, n); sun.intensity = T.sunI * (1 - n) + 0.7 * n;
+  hemi.intensity = T.hemiI * (1 - n) + 0.75 * n;
+  sun.color.set(T.sun).lerp(DUSK, dusk * 0.7).lerp(NIGHT.sun, n); sun.intensity = T.sunI * (1 - n) + 0.45 * n;
   scene.background.set(T.bg).lerp(NIGHT.bg, n * 0.9);
   if (scene.fog) scene.fog.color.set(T.fog || T.bg).lerp(NIGHT.fog, n);
   // lampu mobil menyala otomatis saat gelap
@@ -279,4 +279,31 @@ function impactRing(x, y, z, color, size = 1) {
 }
 function updateRings(dt) {
   for (const r of irings) { if (!r.m.visible) continue; r.t += dt * 3.2; if (r.t >= 1) { r.m.visible = false; continue; } r.m.scale.setScalar(0.3 + r.s * 2.6 * (1 - (1 - r.t) ** 2)); r.m.material.opacity = 0.8 * (1 - r.t); }
+}
+
+// ---------- suasana: debu/serbuk sari melayang (siang), kunang-kunang (malam) ----------
+const AMBN = 220, AMB = (() => {
+  const g = new THREE.BufferGeometry(), pos = new Float32Array(AMBN * 3), cl = new Float32Array(AMBN * 3);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+  const m = new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 4; scene.add(pts);
+  const P = Array.from({ length: AMBN }, () => ({ x: R(-30, 30), y: R(0.3, 4), z: R(-30, 30), ph: R(0, 6.28), sp: R(0.4, 1.2) }));
+  return { g, pos, cl, P, m };
+})();
+const AMB_DAY = new THREE.Color('#fff0c0'), AMB_FLY = new THREE.Color('#c8ff6a'), AMB_SNOW = new THREE.Color('#ffffff');
+function updateAmbient(dt, t) {
+  const n = TIME.night, wet = T.weather === 'rain' ? 0.3 : 1, { pos, cl, P } = AMB;
+  for (let i = 0; i < AMBN; i++) {
+    const p = P[i];
+    p.x += (Math.sin(t * 0.3 * p.sp + p.ph) * 0.6 + 0.35) * dt; p.z += Math.cos(t * 0.23 * p.sp + p.ph * 2) * 0.5 * dt; p.y += Math.sin(t * p.sp + p.ph) * 0.25 * dt;
+    let dx = p.x - S.x, dz = p.z - S.z; // bungkus di sekitar mobil
+    if (dx > 30) p.x -= 60; else if (dx < -30) p.x += 60; if (dz > 30) p.z -= 60; else if (dz < -30) p.z += 60;
+    const gy = heightAt(p.x, p.z); if (p.y < gy + 0.3 || p.y > gy + 5) p.y = gy + R(0.5, 3.5);
+    pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+    // siang: debu redup halus; malam: kunang-kunang berkedip (sebagian saja)
+    const blink = Math.max(0, Math.sin(t * 1.7 * p.sp + p.ph * 3)) ** 3, fly = i % 3 === 0 ? n * blink : 0, day = (1 - n) * (0.18 + 0.12 * Math.sin(t * 2 * p.sp + p.ph)) * (i % 2 ? 1 : 0);
+    const c = T.snowCap ? AMB_SNOW : AMB_DAY;
+    cl[i * 3] = (c.r * day + AMB_FLY.r * fly * 0.9) * wet; cl[i * 3 + 1] = (c.g * day + AMB_FLY.g * fly * 0.9) * wet; cl[i * 3 + 2] = (c.b * day + AMB_FLY.b * fly * 0.9) * wet;
+  }
+  AMB.g.attributes.position.needsUpdate = true; AMB.g.attributes.color.needsUpdate = true;
 }

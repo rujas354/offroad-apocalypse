@@ -14,7 +14,9 @@ Ram zombies, smash supply crates to collect sharp weapons for your car, and surv
 | **R** back to the track · **Q / E** rotate camera · **M** sound | ⚙ button for settings (pauses the game) |
 
 In ⚙ settings you can pick a **car** (Jeep, Pickup, Steel Truck, Police), an **atmosphere** (Wasteland, Normal, Snow, Desert, Rain, Sunset),
-a **time of day** (Cycle, Day, Night), a render style (Pixel, ASCII, or smooth anti-aliased 3D with a light color grade) and the sound volume.
+a **time of day** (Cycle, Day, Night), and the sound volume.
+
+**Look.** The game renders in pixel art only: the scene is drawn at about 460 px wide into a low-res target, then graded (filmic tone mapping, cool shadows and warm highlights, soft bloom, vignette and a tilt-shift blur at the top and bottom). Grass sways in the wind and parts around the car. Trees are irregular two-tone blobs that sway too. The ground has organic patches and drifting cloud shadows. Buildings show grime, water streaks and moss (snow on the snow map), and the car picks up mud on its lower body. Dust and pollen float by day, fireflies blink at night, and the camp bonfire smokes.
 At night the headlights switch on by themselves. Car paint is softly glossy, with reflections that dim at night.
 
 **Weapons** come from green supply crates or lie around ruins and towers: front spikes, spinning saws, side blades, wheel scythes and steel armor.
@@ -56,7 +58,7 @@ npm start       # open http://localhost:8080
 - `src/world.part.js` — terrain, atmospheres, buildings, trees, minimap
 - `src/car.part.js` — four car models and their weapons
 - `src/fx.part.js` — dust, skid marks, car state
-- `src/input.part.js` — keyboard, touch buttons, camera, pixel/ASCII rendering
+- `src/input.part.js` — keyboard, touch buttons, camera, pixel rendering and color grade
 - `src/sfx.part.js` — all sound effects (synthesized with Web Audio, no audio files)
 - `src/zom.part.js` — zombies (types, hits, knockdown and get-up), crates, items, health, game over
 - `src/shelter.part.js` — survivor shelter, shooters, shelter health, supply missions
@@ -74,6 +76,6 @@ The game's in-game text is in Indonesian.
 
 ## Reusable style skill
 
-`.claude/skills/pixel-iso-style/` is a Claude skill that captures this game's look (camera, pixel/ASCII rendering, themes, HUD,
+`.claude/skills/pixel-iso-style/` is a Claude skill that captures this game's look (camera, pixel rendering and color grade, themes, HUD,
 touch controls, synthesized SFX) plus a runnable starter template. Open a new Claude Code session with this repository attached,
 or upload `pixel-iso-style.skill` in Claude's skill settings, and ask for a new game "in the pixel-iso style".

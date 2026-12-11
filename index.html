@@ -107,7 +107,6 @@ body.paused #gear,#gear:hover,#fs:hover{opacity:1}
 .dash .fbar i{position:absolute;left:0;top:0;bottom:0;width:100%;background:#ff8a2a}
 .dash .fire.cool #firetx{opacity:.75}
 body{--night:0}
-#game{filter:saturate(calc(1 + var(--night) * .15))}
 #shpanel{top:calc(70px + var(--st));right:calc(12px + var(--sr));padding:6px 12px 8px;width:190px;font-size:12px}
 #buildpanel{top:calc(196px + var(--st));right:calc(12px + var(--sr));padding:6px 10px 8px;width:190px;display:flex;flex-direction:column;gap:6px;font-size:12px}
 #buildpanel[hidden]{display:none}
@@ -226,17 +225,7 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
     <button data-time="day" aria-pressed="false">Siang</button>
     <button data-time="night" aria-pressed="false">Malam</button>
   </div>
-  <div class="lab">Gaya render</div>
-  <div class="row" role="group" aria-label="Gaya render">
-    <button data-mode="pixel" aria-pressed="true">Piksel</button>
-    <button data-mode="ascii" aria-pressed="false">ASCII</button>
-    <button data-mode="smooth" aria-pressed="false">3D</button>
-  </div>
-  <div class="row">
-    <label for="pixsize" style="flex:0 0 auto;font-size:14px">Ukuran piksel</label>
-    <input type="range" id="pixsize" min="1.5" max="5" step="0.5" value="2">
-    <output id="pixval">2×</output>
-  </div>
+  
   <div class="lab">Kamera</div>
   <div class="row">
     <button id="rl" aria-label="Putar kamera ke kiri">↺</button>

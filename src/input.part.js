@@ -74,34 +74,58 @@ addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });
 const agIn = document.getElementById('autogas');
 agIn.checked = autoGas; agIn.onchange = () => { autoGas = agIn.checked; syncAuto(); }; syncAuto();
 
-let MODE = 'pixel';
-const pixIn = document.getElementById('pixsize'), pixOut = document.getElementById('pixval');
-pixIn.oninput = () => { PIX = +pixIn.value; pixOut.textContent = PIX + '×'; if (MODE === 'pixel') resize(); };
-document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
-  MODE = b.dataset.mode;
-  document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b));
-  pixIn.disabled = MODE !== 'pixel';
-  renderer.shadowMap.type = MODE === 'smooth' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.needsUpdate = true;
-  resize();
-});
-
-// ================= ukuran & kamera =================
-let rtH = 1, rtW = 1, dpr = 1;
-const CW = 6, CH = 10;             // ukuran sel ASCII (px CSS)
-let cols = 1, rows = 1;
-const rt = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType });
+// ================= render: piksel saja =================
+// scene dirender kecil (± 440 piksel lebar, sama di HP & desktop) lalu di-grade:
+// tone map filmic, bayangan dingin / highlight hangat, bloom kecil, vignette, tilt-shift
+let rtH = 1, rtW = 1;
+const lowRT = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType });
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  dpr = Math.min(devicePixelRatio, 2);
-  cols = Math.ceil(w / CW); rows = Math.ceil(h / CH);
-  rt.setSize(cols, rows); post.uniforms.grid.value.set(cols, rows);
-  const px = MODE === 'pixel' ? PIX : 1;
-  if (px === 1) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); rtW = w * dpr; rtH = h * dpr; }
-  else { renderer.setPixelRatio(1); renderer.setSize(Math.ceil(w / px), Math.ceil(h / px), false); rtW = Math.ceil(w / px); rtH = Math.ceil(h / px); }
-  if (MODE === 'ascii') { rtW = cols; rtH = rows; }
-  if (MODE === 'smooth') msaa.setSize(Math.round(w * dpr), Math.round(h * dpr));
+  PIX = clamp(Math.max(w, h * 1.25) / 460, 1.5, 4);
+  rtW = Math.ceil(w / PIX); rtH = Math.ceil(h / PIX);
+  renderer.setPixelRatio(1); renderer.setSize(rtW, rtH, false); lowRT.setSize(rtW, rtH);
+  grade.uniforms.texel.value.set(1 / rtW, 1 / rtH);
   const a = w / h; cam.top = viewH / 2; cam.bottom = -viewH / 2; cam.left = -viewH * a / 2; cam.right = viewH * a / 2; cam.updateProjectionMatrix();
 }
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const grade = new THREE.ShaderMaterial({
+  uniforms: { tScene: { value: lowRT.texture }, texel: { value: new THREE.Vector2(1, 1) }, night: { value: 0 }, dusk: { value: 0 }, tilt: { value: 0.85 }, wet: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tScene; uniform vec2 texel; uniform float night, dusk, tilt, wet; varying vec2 vUv;
+    vec3 srgb(vec3 c){ c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+    vec3 filmic(vec3 x){ x *= 0.92; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+    vec3 tap(vec2 o){ return texture2D(tScene, vUv + o * texel).rgb; }
+    void main(){
+      vec3 c = tap(vec2(0.0));
+      // tilt-shift: tepi atas & bawah sedikit kabur → kesan diorama miniatur
+      float ty = smoothstep(0.30, 0.5, abs(vUv.y - 0.5)) * tilt;
+      if (ty > 0.01) {
+        vec3 b = (tap(vec2(1.5, 0.0)) + tap(vec2(-1.5, 0.0)) + tap(vec2(0.0, 1.5)) + tap(vec2(0.0, -1.5))
+                + tap(vec2(1.1, 1.1)) + tap(vec2(-1.1, 1.1)) + tap(vec2(1.1, -1.1)) + tap(vec2(-1.1, -1.1))) * 0.125;
+        c = mix(c, b, ty);
+      }
+      // bloom kecil: hanya bagian sangat terang (lampu, api, jendela)
+      vec3 bl = vec3(0.0);
+      for (int i = 0; i < 8; i++) { float a = float(i) * 0.785; vec2 d = vec2(cos(a), sin(a));
+        bl += max(tap(d * 2.5) - 0.85, 0.0) + max(tap(d * 5.0) - 0.85, 0.0) * 0.6; }
+      c += bl * (0.10 + night * 0.12);
+      c = filmic(c);
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      // split toning: bayangan biru-ungu, highlight hangat (lebih kuat saat senja)
+      vec3 cool = mix(vec3(0.10, 0.14, 0.32), vec3(0.06, 0.10, 0.30), night), warm = mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.55, 0.25), dusk);
+      c += cool * pow(1.0 - l, 3.0) * (0.13 + night * 0.10);
+      c = mix(c, c * warm * 1.25, smoothstep(0.45, 1.0, l) * (0.18 + dusk * 0.25) * (1.0 - night));
+      c = mix(vec3(l), c, 0.86 - night * 0.18 - wet * 0.1);     // saturasi sedikit diredam
+      c = (c - 0.5) * 1.12 + 0.5;
+      vec2 v = vUv - 0.5; c *= 1.0 - dot(v, v) * (0.75 + night * 0.6); // vignette
+      gl_FragColor = vec4(srgb(c), 1.0);
+    }`,
+  depthTest: false, depthWrite: false,
+});
+const gradeScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+gradeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), grade));
+const camRO = new ResizeObserver(resize); camRO.observe(canvas);
 
 const camT = new THREE.Vector3(S.x, S.y, S.z), tgt = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), dir = new THREE.Vector3();
 function placeCamera(dt) {
@@ -110,7 +134,7 @@ function placeCamera(dt) {
   if (S.shake > 0) { tgt.x += R(-1, 1) * S.shake * 0.15; tgt.z += R(-1, 1) * S.shake * 0.15; }
   dir.set(Math.sin(yaw) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(yaw) * Math.cos(PITCH));
   cam.position.copy(tgt).addScaledVector(dir, 80); cam.lookAt(tgt); cam.updateMatrixWorld();
-  if (MODE !== 'smooth' && !(MODE === 'pixel' && PIX < 1.5)) { // kunci ke grid piksel agar tidak berkilau
+  { // kunci ke grid piksel agar tidak berkilau
     const py = viewH / rtH, pxx = (cam.right - cam.left) / rtW;
     right.setFromMatrixColumn(cam.matrixWorld, 0); up.setFromMatrixColumn(cam.matrixWorld, 1);
     const a = tgt.dot(right), b = tgt.dot(up);
@@ -120,81 +144,10 @@ function placeCamera(dt) {
   sun.position.set(tgt.x + T.sunDir[0], tgt.y + T.sunDir[1], tgt.z + T.sunDir[2]); sun.target.position.copy(tgt);
 }
 
-// ================= ASCII terang di GPU =================
-// 1) scene dirender ke tekstur kecil (1 piksel = 1 sel)
-// 2) semua huruf digambar SEKALI ke atlas
-// 3) shader memilih huruf + warna untuk setiap sel, serentak di GPU
-const SETS = [" ,.'\";:|", " .-~~==≈", " ..'!|/l", " .-=++#%", " .:-+*#@"]; // rumput, air, gandum, genteng, netral
-const GW = 24, GH = 40;
-const atlasCv = document.createElement('canvas'); atlasCv.width = GW * 8; atlasCv.height = GH * SETS.length;
-const atlas = new THREE.CanvasTexture(atlasCv);
-atlas.minFilter = atlas.magFilter = THREE.LinearFilter; atlas.generateMipmaps = false;
-function drawAtlas() {
-  const g = atlasCv.getContext('2d');
-  g.fillStyle = '#000'; g.fillRect(0, 0, atlasCv.width, atlasCv.height);
-  g.fillStyle = '#fff'; g.font = `700 ${GH * 0.8}px "JetBrains Mono", ui-monospace, monospace`;
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  SETS.forEach((s, r) => [...s].forEach((ch, c) => g.fillText(ch, c * GW + GW / 2, r * GH + GH / 2)));
-  atlas.needsUpdate = true;
-}
-drawAtlas();
-document.fonts?.load('600 20px "JetBrains Mono"').then(drawAtlas).catch(() => {});
-const post = new THREE.ShaderMaterial({
-  uniforms: { tScene: { value: rt.texture }, tAtlas: { value: atlas }, grid: { value: new THREE.Vector2(1, 1) } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-  fragmentShader: `
-    uniform sampler2D tScene, tAtlas; uniform vec2 grid; varying vec2 vUv;
-    vec3 hsl(vec3 c){
-      float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), l = (mx + mn) * 0.5, d = mx - mn;
-      if (d < 1e-4) return vec3(0.0, 0.0, l);
-      float s = d / (1.0 - abs(2.0 * l - 1.0)), h;
-      if (mx == c.r) h = mod((c.g - c.b) / d, 6.0); else if (mx == c.g) h = (c.b - c.r) / d + 2.0; else h = (c.r - c.g) / d + 4.0;
-      return vec3(mod(h * 60.0 + 360.0, 360.0), s, l);
-    }
-    void main(){
-      vec2 g = vUv * grid, cell = floor(g), lc = fract(g);
-      vec3 c = pow(clamp(texture2D(tScene, (cell + 0.5) / grid).rgb, 0.0, 1.0), vec3(1.0 / 2.2));
-      vec3 q = hsl(c);
-      float set = q.y < 0.18 ? 4.0 : (q.x >= 180.0 && q.x < 260.0) ? 1.0 : (q.x >= 75.0 && q.x < 180.0) ? 0.0
-                : (q.x >= 38.0 && q.x < 75.0) ? ((q.y > 0.45 && q.z > 0.45) ? 2.0 : 0.0) : 3.0;
-      float lvl = min(7.0, floor(clamp((0.78 - q.z) / 0.62, 0.0, 1.0) * 8.0));
-      float a = texture2D(tAtlas, vec2((lvl + lc.x) / 8.0, 1.0 - (set + 1.0 - lc.y) / ${SETS.length.toFixed(1)})).r;
-      vec3 bg = c * 0.72 + vec3(0.25, 0.24, 0.22), fg = c * 0.3;
-      gl_FragColor = vec4(mix(bg, fg, a), 1.0);
-    }`,
-  depthTest: false, depthWrite: false,
-});
-// mode 3D halus: render dengan MSAA 4× lalu sedikit color grading + vignette
-const msaa = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
-const grade = new THREE.ShaderMaterial({
-  uniforms: { tScene: { value: msaa.texture }, night: { value: 0 } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-  fragmentShader: `
-    uniform sampler2D tScene; uniform float night; varying vec2 vUv;
-    vec3 srgb(vec3 c){ c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
-    void main(){
-      vec3 c = srgb(texture2D(tScene, vUv).rgb);
-      float l = dot(c, vec3(0.299, 0.587, 0.114));
-      c = mix(vec3(l), c, 1.12);                       // sedikit lebih jenuh
-      c = (c - 0.5) * 1.06 + 0.5;                       // sedikit lebih kontras
-      c += vec3(0.012, 0.006, -0.01) * (1.0 - night);   // hangat di siang hari
-      vec2 d = vUv - 0.5; c *= 1.0 - dot(d, d) * (0.55 + night * 0.5); // vignette
-      gl_FragColor = vec4(c, 1.0);
-    }`,
-  depthTest: false, depthWrite: false,
-});
-const gradeScene = new THREE.Scene(); gradeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), grade));
-const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
-const camRO = new ResizeObserver(resize); camRO.observe(canvas);
 function renderFrame() {
-  if (MODE === 'ascii') {
-    renderer.setRenderTarget(rt); renderer.render(scene, cam);
-    renderer.setRenderTarget(null); renderer.render(postScene, postCam);
-  } else if (MODE === 'smooth') {
-    grade.uniforms.night.value = typeof TIME !== 'undefined' ? TIME.night : 0;
-    renderer.setRenderTarget(msaa); renderer.render(scene, cam);
-    renderer.setRenderTarget(null); renderer.render(gradeScene, postCam);
-  } else { renderer.setRenderTarget(null); renderer.render(scene, cam); }
+  if (typeof TIME !== 'undefined') { grade.uniforms.night.value = TIME.night; grade.uniforms.dusk.value = Math.max(0, 1 - Math.abs(TIME.night - 0.4) * 3) + (TK === 'sunset' ? 0.6 : 0); }
+  grade.uniforms.wet.value = T.weather === 'rain' ? 1 : 0;
+  renderer.setRenderTarget(lowRT); renderer.render(scene, cam);
+  renderer.setRenderTarget(null); renderer.render(gradeScene, postCam);
 }
 
