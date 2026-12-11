@@ -154,6 +154,10 @@ const SFX = (() => {
     bomb() { tone(120, 26, 1.6, 'sine', 0.9); burst(0.5, 'lowpass', 1800, 0.9, 0.7, 90); burst(2.4, 'lowpass', 420, 0.6, 0.6, 60, 0.08);
       burst(0.12, 'highpass', 3000, 0.45, 0.6); tone(2400, 2350, 1.2, 'sine', 0.025, 0.1);
       for (let i = 0; i < 14; i++) burst(0.04, 'bandpass', rr(1500, 4000), rr(0.1, 0.25), 2, 0, 0.3 + Math.random() * 1.5); },
+    shot(dist) { if (dist > 70 || !gate('shot', 0.045)) return; const k = Math.max(0.12, 1 - dist / 70);
+      burst(0.06, 'highpass', 1800, 0.35 * k, 0.7); burst(0.14, 'lowpass', 700, 0.3 * k, 1, 200); tone(rr(150, 190), 60, 0.08, 'square', 0.08 * k); },
+    alarm() { for (let i = 0; i < 3; i++) { tone(660, 660, 0.18, 'square', 0.06, i * 0.42); tone(880, 880, 0.18, 'square', 0.06, i * 0.42 + 0.2); } },
+    deliver() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.22, 'triangle', 0.14, i * 0.09)); burst(0.4, 'highpass', 4000, 0.08, 0.5, 0, 0.45); },
     whoop(on) { tone(on ? 500 : 1300, on ? 1300 : 450, 0.35, 'square', 0.06); },
     ready() { tone(880, 880, 0.12, 'triangle', 0.14); tone(1320, 1320, 0.2, 'triangle', 0.12, 0.08); burst(0.25, 'bandpass', 1200, 0.1, 1, 3000, 0.02); },
     // zombie tertabrak tapi belum mati: dentum daging + erang

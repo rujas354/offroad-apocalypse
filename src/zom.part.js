@@ -68,6 +68,7 @@ function addSplat(x, z, s, c) {
   dummy.scale.set(1, 1, 1);
 }
 const BLOOD = '#7c1a12';
+const zHooks = []; // dipanggil tiap dunia zombie dibangun ulang (mis. shelter)
 const addMark = (x, z, s, c) => addSplat(x, z, s, c);
 
 // ---------- model zombie (instanced, 7 bagian) ----------
@@ -104,7 +105,7 @@ function spawnZ(x, z, runner, brute) {
   const o = Z[i];
   const type = brute ? 2 : runner ? 1 : 0, ty = ZT[type];
   Object.assign(o, { on: true, st: 0, x, z, y: heightAt(x, z), hd: R(-3.14, 3.14), sp: type === 1 ? R(3.6, 4.4) : type === 2 ? R(1.3, 1.8) : R(1.3, 2.3), s: R(ty.s[0], ty.s[1]), ph: R(0, 6),
-    t: 0, cd: 0, wa: R(-3.14, 3.14), wt: R(1, 5), ground: false, lie: 0, yell: 0, lure: 0, type, hp: ty.hp, inv: 0, burn: 0, down: 0, up: 0, lunge: 0 });
+    t: 0, cd: 0, wa: R(-3.14, 3.14), wt: R(1, 5), ground: false, lie: 0, yell: 0, lure: 0, sh: 0, atk: 0, type, hp: ty.hp, inv: 0, burn: 0, down: 0, up: 0, lunge: 0 });
   const skin = type === 2 ? pick(['#6f7f5c', '#7a845e', '#66735a']) : pick(SKIN), shirt = type === 2 ? pick(['#3a2a22', '#4a3a2a', '#2e2a26']) : pick(SHIRT), pants = pick(PANTS);
   [pants, pants, shirt, skin, skin, skin].forEach((c, k) => { zMesh[k].setColorAt(i, col.set(c)); zMesh[k].instanceColor.needsUpdate = true; });
 }
@@ -180,6 +181,7 @@ function zWorld() {
   // tong & peti kayu lama juga kadang berisi barang
   for (const o of debs) if (!o.loot && o.c === '#8a5a32' && o.m >= 0.5 && rnd() < 0.35) o.loot = 1;
   buildGrid();
+  zHooks.forEach(f => f());
   // item tergeletak di reruntuhan & menara
   items.forEach(i => itemsG.remove(i.g)); items = [];
   const spots = LAYOUT.filter(L => L.type === 'ruins' || L.type === 'tower' || L.type === 'watch');
@@ -201,7 +203,7 @@ function zWorld() {
 let HL = 2.2, HW = 0.98, HR = 2.2;
 const carDims = () => { HL = CM.f - 0.05; HR = -CM.r - 0.05; HW = CM.hw; };
 const CHAR = '#2a2420';
-function killZ(o, nx, nz, power, fire) {
+function killZ(o, nx, nz, power, fire, quiet) {
   const sp = Math.hypot(S.vx, S.vz), cv = fire ? 0 : 1;
   o.st = 2; o.t = 0; o.ground = false; o.lie = 0; o.burn = fire ? Math.max(o.burn, 2.5) : o.burn;
   o.vx = S.vx * R(0.6, 1.0) * cv + nx * (2 + power); o.vz = S.vz * R(0.6, 1.0) * cv + nz * (2 + power); o.vy = R(3, 5) + sp * 0.16 * cv;
@@ -209,7 +211,9 @@ function killZ(o, nx, nz, power, fire) {
   gore(o, nx, nz, 1.4 + sp * 0.05, fire);
   addSplat(o.x + nx * 0.8, o.z + nz * 0.8, R(0.9, 1.6) * (o.type === 2 ? 1.4 : 1), fire ? CHAR : 0);
   if (fire) { const i = Z.indexOf(o); [3, 2, 0, 1, 4, 5].forEach(k => { zMesh[k].setColorAt(i, col.set(CHAR)); zMesh[k].instanceColor.needsUpdate = true; }); }
-  G.kills++; G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 1.6;
+  o.atk = 0; G.kills++;
+  if (quiet) { if (G.kills > G.best) G.best = G.kills; return; }
+  G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 1.6;
   S.shake = Math.max(S.shake, o.type === 2 ? 0.4 : 0.2);
   if (G.kills > G.best) { G.best = G.kills; try { localStorage.setItem('zombie-best', G.best); } catch (_) { /* abaikan */ } }
   showKill(); SFX.kill(sp, G.own.saw || G.own.blade || G.own.spike || G.own.wheel);
@@ -300,7 +304,7 @@ function poseZ(i, o, t) {
   if (o.st >= 2) mBase.compose(vP.set(o.x, o.y, o.z), o.q, vS);
   else { qY.setFromAxisAngle(UPV, o.hd); mBase.compose(vP.set(o.x, o.y, o.z), qY, vS); }
   let lean = 0.28, sw = Math.sin(o.ph), aL = -1.35 + Math.sin(o.ph * 0.5) * 0.15, aR = -1.25 + Math.cos(o.ph * 0.5 + 1) * 0.15, legA = 0.55, hz = Math.sin(o.ph * 0.5) * 0.25, armZ = 0, legZ = 0;
-  if (o.st === 1) { lean = 0.45; aL = -1.7 + Math.sin(t * 13 + i) * 0.45; aR = -1.7 + Math.cos(t * 12 + i) * 0.45; sw = Math.sin(t * 6 + i) * 0.3; hz = Math.sin(t * 9 + i) * 0.3; }
+  if (o.st === 1 || (o.st === 0 && o.atk)) { lean = 0.45; aL = -1.7 + Math.sin(t * 13 + i) * 0.45; aR = -1.7 + Math.cos(t * 12 + i) * 0.45; sw = Math.sin(t * 6 + i) * 0.3; hz = Math.sin(t * 9 + i) * 0.3; }
   if (o.st === 3 && o.up > 0.6) { lean = 0.6; aL = -0.6; aR = -0.9; sw = 0.2; }
   else if (o.st >= 2) { lean = 0; sw = 0; aL = -0.4; aR = 0.3; legA = 0; armZ = 1.1; legZ = 0.35; hz = 0.4; }
   const cl = Math.cos(lean), sl = Math.sin(lean);
@@ -341,6 +345,13 @@ function updateZ(dt, t) {
         else if (o.lunge < 0) o.lunge += dt;
       }
       else { o.wt -= dt; if (o.wt < 0) { o.wa = R(-3.14, 3.14); o.wt = R(2, 6); } want = o.wa; spd = o.sp * 0.3; }
+      // zombie di dekat shelter (atau gerombolan serangan) menyerbu tembok
+      o.atk = 0;
+      const sdx = SH.x - o.x, sdz = SH.z - o.z, sd = Math.hypot(sdx, sdz);
+      if (!G.over && o.burn <= 0 && (o.sh || (sd < 24 && sd < d))) {
+        want = Math.atan2(sdx, sdz); spd = o.sp * (o.sh && sd > 30 ? 1.2 : 1);
+        if (sd < SH.R + 1.0) { o.atk = 1; spd = 0; if (rnd() < dt * 0.4) SFX.knock(o.type === 2 ? 3 : 1); }
+      }
       if (o.cd > 0) spd = 0;
       o.hd += clamp(angDiff(want, o.hd), -2.6 * dt, 2.6 * dt);
       o.x += Math.sin(o.hd) * spd * dt; o.z += Math.cos(o.hd) * spd * dt; o.ph += spd * dt * 4.2 + dt * 0.5;
@@ -433,7 +444,7 @@ function updateZ(dt, t) {
   }
   // asap kalau mobil rusak berat
   if (G.hp < 40 && rnd() < (G.over ? 0.9 : 0.25)) { const [x, z] = wpos(0, 1.7); puff(x, S.y + 1.3, z, 0.4, 1, 1.6, G.hp < 15 ? '#2a2826' : '#6a6864', 0.9); }
-  if (!G.over && G.hp <= 0) { G.hp = 0; G.over = true; G.overT = 0; S.shake = 1; SFX.boom(); for (let k = 0; k < 4; k++) puff(S.x, S.y + 1, S.z, 2.5, 8, 1.4, '#3a3634', 1.3); }
+  if (!G.over && G.hp <= 0) { G.hp = 0; G.over = true; G.overT = 0; S.shake = 1; SFX.boom(); if (G.lost === 'shelter') { for (let k = 0; k < 6; k++) puff(SH.x + R(-6, 6), SH.y + 1.5, SH.z + R(-6, 6), 2.5, 8, 1.4, '#3a3634', 1.6); } else for (let k = 0; k < 4; k++) puff(S.x, S.y + 1, S.z, 2.5, 8, 1.4, '#3a3634', 1.3); }
   if (G.over) { G.overT += dt; if (G.overT > 1.3 && overEl.hidden) showOver(); }
   syncHud(grabbing);
 }
@@ -460,12 +471,13 @@ function showKill() {
   killPop.hidden = false; clearTimeout(popT); popT = setTimeout(() => killPop.hidden = true, 900);
 }
 function showOver() {
+  document.getElementById('overh').textContent = G.lost === 'shelter' ? 'Shelter jatuh!' : 'Mobil hancur!';
   document.getElementById('overk').textContent = G.kills; document.getElementById('overb').textContent = G.best;
   overEl.hidden = false; document.getElementById('again').focus();
 }
 function restart() {
   overEl.hidden = true;
-  Object.assign(G, { hp: 100, kills: 0, combo: 0, comboT: 0, over: false, overT: 0, time: 0, spawnT: 0 }); FIRE.cd = 0; FIRE.t = -1; FIRE.ready = true;
+  Object.assign(G, { hp: 100, kills: 0, combo: 0, comboT: 0, over: false, overT: 0, time: 0, spawnT: 0, lost: null }); FIRE.cd = 0; FIRE.t = -1; FIRE.ready = true;
   WEAPONS.forEach(k => equip(k, 0));
   buildWorld(TK); clearSkids(); resetCar(-0.6); zWorld(); lastHud = ''; syncHud();
 }
@@ -474,6 +486,7 @@ addEventListener('keydown', e => { if (G.over && !overEl.hidden && e.key === 'En
 
 // ---------- peta mini: zombie & barang ----------
 function miniDots(g) {
+  shelterMini(g);
   for (const o of Z) { if (!o.on || o.st === 2 || Math.abs(o.x - S.x) > 50 || Math.abs(o.z - S.z) > 50) continue; const [x, y] = toMini(o.x, o.z); g.fillStyle = '#c8261b'; g.fillRect(x - 2.5, y - 2.5, 5, 5); }
   for (const it of items) { const [x, y] = toMini(it.x, it.z); g.fillStyle = '#1a1a1a'; g.fillRect(x - 5, y - 5, 10, 10); g.fillStyle = ITEMS[it.type].c; g.fillRect(x - 4, y - 4, 8, 8); }
   for (const o of debs) if (o.loot) { const p = o.o.position, [x, y] = toMini(p.x, p.z); g.fillStyle = '#f3d36b'; g.fillRect(x - 2, y - 2, 4, 4); }

@@ -82,7 +82,7 @@ function jeepM() {
   bp(1.55, 0.04, 0.04, C.pipe, 0, 1.6, 0.67);
   const sp = cyl(0.4, 0.4, 0.22, 14, C.tire); sp.rotation.x = Math.PI / 2; sp.position.set(0, 1.25, -2.05); cur.add(sp);
   const sr = cyl(0.23, 0.23, 0.24, 10, C.rim); sr.rotation.x = Math.PI / 2; sr.position.copy(sp.position); cur.add(sr);
-  return { wheels: [0.95, 1.25], f: 2.05, r: -2.0, hw: 0.97, by: 0.78, win: { x: 0.88, y: 1.5, z: -0.38, l: 1.7 }, hood: { y: 1.3, z: 1.25, w: 1.4, l: 1.1 }, rim: '#8f949b' };
+  return { wheels: [0.95, 1.25], f: 2.05, r: -2.0, hw: 0.97, by: 0.78, win: { x: 0.88, y: 1.5, z: -0.38, l: 1.7 }, hood: { y: 1.3, z: 1.25, w: 1.4, l: 1.1 }, rim: '#8f949b', roof: 2.1 };
 }
 
 // ---------- model 2: pikap tua ----------
@@ -121,7 +121,7 @@ function pickupM() {
   for (const [x, z, m] of [[-0.4, -1.2, C.drumR], [0.4, -1.25, C.drumB]]) { const d = cyl(0.3, 0.3, 0.75, 10, m); d.position.set(x, 1.25, z); cur.add(d); bp(0.62, 0.04, 0.62, C.trim, x, 1.45, z); }
   bp(0.55, 0.22, 0.35, C.sand, -0.35, 0.98, -2.05); bp(0.55, 0.22, 0.35, C.sand, 0.3, 0.98, -2.1); bp(0.5, 0.2, 0.32, C.sand, 0, 1.18, -2.08);
   const sp = cyl(0.4, 0.4, 0.22, 14, C.tire); sp.rotation.z = Math.PI / 2; sp.position.set(0.66, 1.3, -1.95); sp.rotation.y = 0.2; cur.add(sp);
-  return { wheels: [0.97, 1.42], f: 2.3, r: -2.6, hw: 0.97, by: 0.78, win: { x: 0.86, y: 1.5, z: -0.08, l: 1.0 }, hood: { y: 1.27, z: 1.45, w: 1.4, l: 1.2 }, rim: '#d2c7a8' };
+  return { wheels: [0.97, 1.42], f: 2.3, r: -2.6, hw: 0.97, by: 0.78, win: { x: 0.86, y: 1.5, z: -0.08, l: 1.0 }, hood: { y: 1.27, z: 1.45, w: 1.4, l: 1.2 }, rim: '#d2c7a8', roof: 1.86 };
 }
 
 // ---------- model 3: truk baja bersudut ----------
@@ -162,7 +162,7 @@ function truckM() {
   const bed = new THREE.Group(); bed.position.set(0, roofY(-1.5) + 0.03, -1.5); bed.rotation.x = -Math.atan2(PEAK[1] - TAIL[1], PEAK[0] - TAIL[0]); cur.add(bed);
   at(bed, cyl(0.4, 0.4, 0.22, 12, C.tire), 0.35, 0.11, -0.05); at(bed, cyl(0.2, 0.2, 0.24, 6, C.rim), 0.35, 0.12, -0.05);
   at(bed, box(0.18, 0.42, 0.3, C.redCan), -0.52, 0.21, 0.3); at(bed, box(0.18, 0.42, 0.3, C.jerry), -0.52, 0.21, -0.05); at(bed, box(0.5, 0.3, 0.38, C.wood), -0.42, 0.15, -0.5);
-  return { wheels: [1.0, 1.3], f: 2.3, r: -2.15, hw: 1.0, by: 0.72, win: { x: BW / 2 + 0.04, y: 1.46, z: 0.2, l: 1.75 }, hood: { y: 1.2, z: 1.7, w: 1.55, l: 0.75, rx: Math.atan2(PEAK[1] - NOSE[1], NOSE[0] - PEAK[0]) }, rim: '#d2d5d9' };
+  return { wheels: [1.0, 1.3], f: 2.3, r: -2.15, hw: 1.0, by: 0.72, win: { x: BW / 2 + 0.04, y: 1.46, z: 0.2, l: 1.75 }, hood: { y: 1.2, z: 1.7, w: 1.55, l: 0.75, rx: Math.atan2(PEAK[1] - NOSE[1], NOSE[0] - PEAK[0]) }, rim: '#d2d5d9', roof: 2.1 };
 }
 
 // ---------- model 4: mobil polisi (sedan hitam-putih + lampu rotator) ----------
@@ -207,7 +207,7 @@ function policeM() {
   bp(0.08, 0.7, 0.08, C.pipe, 0.75, 1.4, -1.9);             // antena
   for (const x of [-0.55, -0.27, 0, 0.27, 0.55]) bp(0.04, 0.38, 0.04, C.pipe, x, 1.42, 0.86, -0.55);
   bp(0.6, 0.22, 0.4, C.bag, -0.35, 1.32, -1.65); bp(0.3, 0.26, 0.45, C.jerry, 0.4, 1.36, -1.65);
-  return { wheels: [0.95, 1.35], f: 2.3, r: -2.25, hw: 0.95, by: 0.76, win: { x: 0.86, y: 1.42, z: -0.2, l: 1.8 }, hood: { y: 1.24, z: 1.5, w: 1.5, l: 1.1 }, rim: '#b8bcc2', police: true };
+  return { wheels: [0.95, 1.35], f: 2.3, r: -2.25, hw: 0.95, by: 0.76, win: { x: 0.86, y: 1.42, z: -0.2, l: 1.8 }, hood: { y: 1.24, z: 1.5, w: 1.5, l: 1.1 }, rim: '#b8bcc2', police: true, roof: 1.95 };
 }
 
 // ---------- senjata tajam, mengikuti ukuran tiap model ----------

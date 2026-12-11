@@ -21,6 +21,9 @@ At night the headlights switch on by themselves.
 Zombies take **2–3 hits**: walkers and runners take 2, big brutes take 3. Each hit throws them through the air, and they get back up.
 Weapons and higher speed hit harder, and running over a zombie lying on the ground also counts as a hit.
 The **fire ring** sprays a circle of flame around the car that knocks zombies back and sets them burning.
+A **survivor shelter** stands near the start. Five survivors on its walls and towers shoot zombies, but every shot uses ammo.
+Zombie hordes attack the shelter from time to time, and each zombie hitting the wall lowers the shelter's health. If the shelter falls, you lose.
+Supply missions keep it going: follow the yellow arrow to a supply drop, pick it up (it rides on your roof) and bring it back for ammo and repairs.
 Red **bombs** 💣 lie around the map and sometimes drop from crates. They blow up as soon as you pick them up and destroy every zombie nearby.
 The **Police car** has a siren and red/blue flashing lights that light up the area, but the noise draws zombies from far away.
 Drive slowly into zombies and they grab your car, so speed up or drift to throw them off.
@@ -42,6 +45,7 @@ npm start       # open http://localhost:8080
 - `src/input.part.js` — keyboard, joystick, camera, pixel/ASCII rendering
 - `src/sfx.part.js` — all sound effects (synthesized with Web Audio, no audio files)
 - `src/zom.part.js` — zombies (types, hits, knockdown and get-up), crates, items, health, game over
+- `src/shelter.part.js` — survivor shelter, shooters, shelter health, supply missions
 - `src/fx2.part.js` — day/night lighting, headlights, glowing fire/spark particles, fire-ring skill
 - `src/phys.part.js` — car physics and the main loop
 

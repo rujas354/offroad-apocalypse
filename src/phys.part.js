@@ -210,6 +210,7 @@ function frame(now) {
   updateWorld(dt, t);
   updateZ(dt, t);
   updateFx2(dt);
+  updateShelter(dt, t);
   SFX.update(dt, info.sp, info.vl, !G.over && (K.gas || (autoGas && !K.brake)), S.air, G.over);
 
   car.position.set(S.x, S.y, S.z);

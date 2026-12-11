@@ -111,7 +111,10 @@ function heightAt(x, z) {
 }
 
 // ================= tata letak bangunan (tetap, tidak tergantung suasana) =================
+// shelter penyintas: di luar lintasan, dekat posisi awal
+const SHELTER = { x: Math.cos(-0.75) * (TR(-0.75) + 24), z: Math.sin(-0.75) * (TR(-0.75) + 24) };
 const LAYOUT = [
+  { type: 'shelter', x: SHELTER.x, z: SHELTER.z, size: 9 },
   { type: 'house', x: 0, z: 0, size: 4.5, rot: 0 },
   { type: 'cabin', x: -15, z: 9, size: 3.5, rot: 0 },
   { type: 'cabin', x: 4, z: -16, size: 3.5, rot: Math.PI / 2 },

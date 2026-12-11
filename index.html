@@ -82,10 +82,17 @@ output{flex:0 0 40px;text-align:right;font-size:14px}
 .dash .fire.cool #firetx{opacity:.75}
 body{--night:0}
 #game{filter:saturate(calc(1 + var(--night) * .15))}
+#shpanel{top:calc(70px + var(--st));right:calc(12px + var(--sr));padding:6px 12px 8px;width:190px;font-size:12px}
+#shpanel .shname{font-size:13px;opacity:.85}
+#shpanel .hp{margin:4px 0;width:160px}
+#shpanel .shrow b{color:var(--gold)}
+#shpanel .shmis{margin-top:3px;color:#ffd23a}
+#shpanel.alarm{border-color:#e0412f;animation:shal .5s steps(2) infinite}
+@keyframes shal{50%{background:#5a1e18}}
 .dash .kc{color:#f2ede2}.dash .skull{font-size:20px}
 .hp{position:relative;height:14px;margin:6px 0 5px;background:#2a1a10;border:2px solid #1a100a;width:170px}
-#hpbar{height:100%;width:100%;background:#7bc043;transition:width .15s}
-#hptx{position:absolute;right:4px;top:-3px;font-size:12px;color:#fff;text-shadow:0 1px 0 #000}
+#hpbar,#shhp{height:100%;width:100%;background:#7bc043;transition:width .15s}
+#hptx,#shhptx{position:absolute;right:4px;top:-3px;font-size:12px;color:#fff;text-shadow:0 1px 0 #000}
 .slots{display:flex;gap:4px;margin-bottom:3px}
 .slot{width:28px;height:28px;border:2px solid #1a100a;background:#2a1a10;display:grid;place-items:center;opacity:.35;filter:grayscale(1)}
 .slot.on{opacity:1;filter:none;border-color:var(--gold)}
@@ -103,6 +110,8 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
 @media (max-height:480px){#mini{width:96px;height:96px;top:calc(170px + var(--st))}}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:22px;background:#8d8a6a;z-index:10}
 @media (pointer:coarse){
+  #shpanel{top:calc(8px + var(--st));right:calc(118px + var(--sr));width:180px;padding:4px 10px 6px}
+
   #joy{display:block}.tbtn{display:flex}
   .keys{display:none}
 }
@@ -123,6 +132,12 @@ body.hurt::after{content:"";position:fixed;inset:0;pointer-events:none;box-shado
   <div class="slots" id="slots" aria-label="Senjata terpasang"></div>
   <div class="best">Rekor <span id="bestk">0</span> zombie</div>
   <div class="fire" id="firehud" aria-label="Skill api"><span class="fbar"><i id="firefill"></i></span><span id="firetx">🔥 SIAP [H]</span></div>
+</div>
+<div class="panel" id="shpanel" aria-label="Status shelter">
+  <div class="shname">🏠 Shelter</div>
+  <div class="hp" role="meter" aria-label="Nyawa shelter" aria-valuemin="0" aria-valuemax="100"><div id="shhp"></div><span id="shhptx">100</span></div>
+  <div class="shrow">🔫 Amunisi <b id="shammo">60</b></div>
+  <div class="shmis" id="shmis">✔ Shelter aman</div>
 </div>
 <div class="stack" id="topstack">
   <div class="pop" id="killpop" hidden></div>
