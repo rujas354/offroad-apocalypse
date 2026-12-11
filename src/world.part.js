@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 // ================= util =================
 let seed = 7;
@@ -36,6 +37,8 @@ scene.background = new THREE.Color('#5f9440');
 const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 300);
 let PIX = 2, viewH = 22, yaw = Math.PI / 4, yawTarget = yaw;
 const PITCH = THREE.MathUtils.degToRad(50);
+// pantulan lingkungan untuk cat mobil yang mengkilap (hanya material Standard: mobil)
+{ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55; pm.dispose(); }
 const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 2.4);
 sun.castShadow = true;

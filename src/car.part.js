@@ -1,8 +1,10 @@
 
 // ================= mobil: tiga model, dipilih di pengaturan =================
+// cat mobil: mengkilap halus (Standard + pantulan lingkungan), tidak berlebihan
+const shiny = (color, rough = 0.36, metal = 0.25) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, flatShading: true });
 const C = {
-  black: lam('#26282c'), trim: lam('#3c4046'), glass: lam('#2e4c60'), chrome: lam('#c9ccd1'), tire: lam('#1d1e20'), rim: lam('#8f949b'),
-  jerry: lam('#4f6b3a'), bag: lam('#a48a5f'), rust: lam('#8a4a26'), plate: lam('#5b605c'), pipe: lam('#2f3235'), blade: lam('#e3e7e9'),
+  black: shiny('#26282c', 0.5, 0.15), trim: shiny('#3c4046', 0.45, 0.3), glass: shiny('#2e4c60', 0.06, 0.55), chrome: shiny('#c9ccd1', 0.18, 0.9), tire: lam('#1d1e20'), rim: shiny('#8f949b', 0.3, 0.75),
+  jerry: lam('#4f6b3a'), bag: lam('#a48a5f'), rust: lam('#8a4a26'), plate: shiny('#5b605c', 0.55, 0.5), pipe: shiny('#2f3235', 0.45, 0.6), blade: shiny('#e3e7e9', 0.15, 0.95),
   redCan: lam('#a3301f'), wood: lam('#6b4429'), drumB: lam('#3d5a78'), drumR: lam('#8e3a26'), sand: lam('#a89870'),
   head: new THREE.MeshBasicMaterial({ color: '#fff4b8' }), tail: new THREE.MeshBasicMaterial({ color: '#e0302b' }), amber: new THREE.MeshBasicMaterial({ color: '#ffb23a' }),
 };
@@ -23,7 +25,7 @@ const wheels = WHEELS.map(([x, z], i) => {
     const a = k / 14 * Math.PI * 2, kb = box(0.4, 0.09, 0.13, C.tire);
     kb.position.set(0, Math.cos(a) * (WR - 0.03), Math.sin(a) * (WR - 0.03)); kb.rotation.x = -a; spin.add(kb);
   }
-  const rimM = new THREE.MeshLambertMaterial({ color: '#8f949b', flatShading: true });
+  const rimM = shiny('#8f949b', 0.3, 0.75);
   const rim = cyl(0.26, 0.26, 0.4, 8, rimM); rim.rotation.z = Math.PI / 2; spin.add(rim);
   spin.add(box(0.42, 0.08, 0.08, C.trim));
   return { piv, spin, x, z, front: i < 2, off: 0, rimM };
@@ -38,7 +40,7 @@ for (const w of wheels) {
 }
 
 // ---------- model 1: jip offroad (model awal) ----------
-const JM = { paint: lam('#e2672e'), paintD: lam('#b9501f'), stripe: lam('#f3ead2') };
+const JM = { paint: shiny('#e2672e'), paintD: shiny('#b9501f'), stripe: shiny('#f3ead2', 0.4, 0.1) };
 function jeepM() {
   bp(1.5, 0.18, 3.4, C.black, 0, 0.58, 0);
   bp(1.8, 0.52, 3.7, JM.paint, 0, 0.95, 0);
@@ -86,7 +88,7 @@ function jeepM() {
 }
 
 // ---------- model 2: pikap tua ----------
-const PM = { paint: lam('#5f8a86'), paintD: lam('#4a6f6b'), cream: lam('#e8dfc8') };
+const PM = { paint: shiny('#5f8a86'), paintD: shiny('#4a6f6b'), cream: shiny('#e8dfc8', 0.4, 0.1) };
 function pickupM() {
   bp(1.5, 0.18, 4.4, C.black, 0, 0.58, -0.05);
   bp(1.78, 0.5, 1.55, PM.paint, 0, 0.95, 1.4);            // kap mesin
@@ -125,7 +127,7 @@ function pickupM() {
 }
 
 // ---------- model 3: truk baja bersudut ----------
-const TM = { steel: lam('#a2a69f'), steelD: lam('#868b85'), glassDS: lam('#1f262d', { side: THREE.DoubleSide }), glass: lam('#1f262d') };
+const TM = { steel: shiny('#a2a69f', 0.32, 0.7), steelD: shiny('#868b85', 0.38, 0.7), glassDS: new THREE.MeshStandardMaterial({ color: '#1f262d', roughness: 0.06, metalness: 0.6, flatShading: true, side: THREE.DoubleSide }), glass: shiny('#1f262d', 0.06, 0.6) };
 function truckM() {
   const NOSE = [2.12, 1.0], PEAK = [0.05, 1.95], TAIL = [-2.12, 1.22], BW = 1.86;
   const roofY = z => z >= PEAK[0] ? PEAK[1] + (NOSE[1] - PEAK[1]) * (z - PEAK[0]) / (NOSE[0] - PEAK[0]) : PEAK[1] + (TAIL[1] - PEAK[1]) * (z - PEAK[0]) / (TAIL[0] - PEAK[0]);
@@ -166,7 +168,7 @@ function truckM() {
 }
 
 // ---------- model 4: mobil polisi (sedan hitam-putih + lampu rotator) ----------
-const POL = { white: lam('#eef0ee'), black: lam('#1f2226'), blackD: lam('#16181b'), gold: lam('#e2b23a'),
+const POL = { white: shiny('#eef0ee', 0.3, 0.15), black: shiny('#1f2226', 0.3, 0.3), blackD: shiny('#16181b', 0.28, 0.35), gold: shiny('#e2b23a', 0.25, 0.9),
   red: new THREE.MeshBasicMaterial({ color: '#ff2a2a' }), blue: new THREE.MeshBasicMaterial({ color: '#2a6bff' }) };
 const SIREN = { on: false, t: 0, red: POL.red, blue: POL.blue };
 function policeM() {

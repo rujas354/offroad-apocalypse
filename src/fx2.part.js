@@ -56,6 +56,11 @@ const roofL = new THREE.SpotLight('#fff6dc', 0, 34, 1.05, 0.7, 1.0); const roofT
 const flashL = new THREE.PointLight('#ffc070', 0, 40, 1.1); scene.add(flashL);
 const fireL = new THREE.PointLight('#ff7a2a', 0, 30, 1.25); scene.add(fireL);
 const sirenL = new THREE.PointLight('#ff2a2a', 0, 16, 1.4); car.add(sirenL); sirenL.position.set(0, 2.6, -0.15);
+// cahaya pendar di lampu depan & belakang (malam): sprite lembut
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); const t = new THREE.CanvasTexture(c); return t; })();
+const glowMat = new THREE.SpriteMaterial({ map: glowTex, color: '#fff2c8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+const tailGlowMat = glowMat.clone(); tailGlowMat.color.set('#ff3a2a');
+const glows = [0, 1, 2, 3].map(i => { const s = new THREE.Sprite(i < 2 ? glowMat : tailGlowMat); s.scale.setScalar(i < 2 ? 1.6 : 1.0); car.add(s); return s; });
 // berkas sorot lampu depan (kerucut tembus pandang)
 const lbGeo = new THREE.ConeGeometry(2.6, 12, 18, 1, true).translate(0, -6, 0).rotateX(-Math.PI / 2);
 const beamMat = new THREE.MeshBasicMaterial({ color: '#fff2c0', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
@@ -95,6 +100,8 @@ function updateLight(dt) {
   beamMat.opacity = dead ? 0 : on * 0.09;
   const sh = on > 0.08; if (headL.castShadow !== sh) headL.castShadow = sh;
   // jendela rumah menyala di malam hari
+  scene.environmentIntensity = 0.55 * (1 - n * 0.75);
+  glowMat.opacity = dead ? 0 : on * 0.9; glows.forEach((m, i) => { m.position.set(i < 2 ? (i ? 0.62 : -0.62) : (i === 2 ? 0.75 : -0.75), i < 2 ? 1.02 : 1.02, i < 2 ? CM.f + 0.08 : CM.r - 0.06); m.material = i < 2 ? glowMat : tailGlowMat; }); tailGlowMat.opacity = dead ? 0 : on * 0.75;
   if (MAT.glass) MAT.glass.emissive.set('#ffc860').multiplyScalar(on * 0.85);
   document.body.style.setProperty('--night', n.toFixed(3));
 }
@@ -173,7 +180,7 @@ timeBtns.forEach(b => b.onclick = () => {
   say(`Waktu: ${b.textContent}`);
 });
 syncTime();
-function updateFx2(dt) { updateBoom(dt); updateSiren(dt); updateLight(dt); updateFire(dt); updateGlow(dt); exhaust(dt); syncFireHud(); }
+function updateFx2(dt) { updateRings(dt); updateBoom(dt); updateSiren(dt); updateLight(dt); updateFire(dt); updateGlow(dt); exhaust(dt); syncFireHud(); }
 window.__fire = FIRE; window.__time = TIME; window.__fireSkill = fireSkill;
 
 // ---------- sirene mobil polisi ----------
@@ -241,3 +248,14 @@ function updateBoom(dt) {
   if (t > 1.6) { BOOM.t = -1; shock.visible = false; }
 }
 window.__explode = explode;
+
+// ---------- cincin hantaman (tabrakan, kill) ----------
+const IRN = 8, irings = [];
+for (let i = 0; i < IRN; i++) { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.visible = false; scene.add(m); irings.push({ m, t: 1, s: 1 }); }
+let irI = 0;
+function impactRing(x, y, z, color, size = 1) {
+  const r = irings[irI = (irI + 1) % IRN]; r.t = 0; r.s = size; r.m.material.color.set(color); r.m.position.set(x, y, z); r.m.visible = true;
+}
+function updateRings(dt) {
+  for (const r of irings) { if (!r.m.visible) continue; r.t += dt * 3.2; if (r.t >= 1) { r.m.visible = false; continue; } r.m.scale.setScalar(0.3 + r.s * 2.6 * (1 - (1 - r.t) ** 2)); r.m.material.opacity = 0.8 * (1 - r.t); }
+}

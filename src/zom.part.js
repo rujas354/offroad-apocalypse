@@ -209,6 +209,7 @@ function killZ(o, nx, nz, power, fire, quiet) {
   o.vx = S.vx * R(0.6, 1.0) * cv + nx * (2 + power); o.vz = S.vz * R(0.6, 1.0) * cv + nz * (2 + power); o.vy = R(3, 5) + sp * 0.16 * cv;
   o.q.setFromAxisAngle(UPV, o.hd); o.w.set(R(-1, 1), R(-1, 1), R(-1, 1)).multiplyScalar(5 + sp * 0.4 * cv);
   gore(o, nx, nz, 1.4 + sp * 0.05, fire);
+  if (!quiet) { impactRing(o.x, o.y + 0.3, o.z, fire ? '#ffb02e' : '#ff6a50', o.type === 2 ? 1.4 : 1); sparks(o.x, o.y + 1, o.z, 6, 5); }
   addSplat(o.x + nx * 0.8, o.z + nz * 0.8, R(0.9, 1.6) * (o.type === 2 ? 1.4 : 1), fire ? CHAR : 0);
   if (fire) { const i = Z.indexOf(o); [3, 2, 0, 1, 4, 5].forEach(k => { zMesh[k].setColorAt(i, col.set(CHAR)); zMesh[k].instanceColor.needsUpdate = true; }); }
   o.atk = 0; G.kills++;
@@ -242,6 +243,7 @@ function knockZ(o, nx, nz, power, fromCar) {
   o.vy = (R(4, 6) + sp * 0.22) * heavy;
   o.q.setFromAxisAngle(UPV, o.hd); o.w.set(R(-1, 1), R(-0.5, 0.5), R(-1, 1)).multiplyScalar((5 + sp * 0.35) * heavy);
   gore(o, nx, nz, 1 + sp * 0.04, false); addSplat(o.x, o.z, R(0.5, 0.9));
+  if (fromCar) impactRing(o.x, o.y + 0.3, o.z, '#ffe0b0', 0.6);
   S.shake = Math.max(S.shake, o.type === 2 ? 0.3 : 0.14);
   SFX.zhit(o.type);
 }

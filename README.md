@@ -14,8 +14,8 @@ Ram zombies, smash supply crates to collect sharp weapons for your car, and surv
 | **R** back to the track · **Q / E** rotate camera · **M** sound | ⚙ button for settings |
 
 In ⚙ settings you can pick a **car** (Jeep, Pickup, Steel Truck, Police), an **atmosphere** (Wasteland, Normal, Snow, Desert, Rain, Sunset),
-a **time of day** (Cycle, Day, Night), a render style (Pixel, ASCII, 3D) and the sound volume.
-At night the headlights switch on by themselves.
+a **time of day** (Cycle, Day, Night), a render style (Pixel, ASCII, or smooth anti-aliased 3D with a light color grade) and the sound volume.
+At night the headlights switch on by themselves. Car paint is softly glossy, with reflections that dim at night.
 
 **Weapons** come from green supply crates or lie around ruins and towers: front spikes, spinning saws, side blades, wheel scythes and steel armor.
 Zombies take **2–3 hits**: walkers and runners take 2, big brutes take 3. Each hit throws them through the air, and they get back up.

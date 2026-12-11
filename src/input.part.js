@@ -89,6 +89,7 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
   MODE = b.dataset.mode;
   document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b));
   pixIn.disabled = MODE !== 'pixel';
+  renderer.shadowMap.type = MODE === 'smooth' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.needsUpdate = true;
   resize();
 });
 
@@ -106,6 +107,7 @@ function resize() {
   if (px === 1) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); rtW = w * dpr; rtH = h * dpr; }
   else { renderer.setPixelRatio(1); renderer.setSize(Math.ceil(w / px), Math.ceil(h / px), false); rtW = Math.ceil(w / px); rtH = Math.ceil(h / px); }
   if (MODE === 'ascii') { rtW = cols; rtH = rows; }
+  if (MODE === 'smooth') msaa.setSize(Math.round(w * dpr), Math.round(h * dpr));
   const a = w / h; cam.top = viewH / 2; cam.bottom = -viewH / 2; cam.left = -viewH * a / 2; cam.right = viewH * a / 2; cam.updateProjectionMatrix();
 }
 
@@ -170,6 +172,26 @@ const post = new THREE.ShaderMaterial({
     }`,
   depthTest: false, depthWrite: false,
 });
+// mode 3D halus: render dengan MSAA 4× lalu sedikit color grading + vignette
+const msaa = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
+const grade = new THREE.ShaderMaterial({
+  uniforms: { tScene: { value: msaa.texture }, night: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tScene; uniform float night; varying vec2 vUv;
+    vec3 srgb(vec3 c){ c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+    void main(){
+      vec3 c = srgb(texture2D(tScene, vUv).rgb);
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(l), c, 1.12);                       // sedikit lebih jenuh
+      c = (c - 0.5) * 1.06 + 0.5;                       // sedikit lebih kontras
+      c += vec3(0.012, 0.006, -0.01) * (1.0 - night);   // hangat di siang hari
+      vec2 d = vUv - 0.5; c *= 1.0 - dot(d, d) * (0.55 + night * 0.5); // vignette
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+  depthTest: false, depthWrite: false,
+});
+const gradeScene = new THREE.Scene(); gradeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), grade));
 const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
 const camRO = new ResizeObserver(resize); camRO.observe(canvas);
@@ -177,6 +199,10 @@ function renderFrame() {
   if (MODE === 'ascii') {
     renderer.setRenderTarget(rt); renderer.render(scene, cam);
     renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+  } else if (MODE === 'smooth') {
+    grade.uniforms.night.value = typeof TIME !== 'undefined' ? TIME.night : 0;
+    renderer.setRenderTarget(msaa); renderer.render(scene, cam);
+    renderer.setRenderTarget(null); renderer.render(gradeScene, postCam);
   } else { renderer.setRenderTarget(null); renderer.render(scene, cam); }
 }
 
